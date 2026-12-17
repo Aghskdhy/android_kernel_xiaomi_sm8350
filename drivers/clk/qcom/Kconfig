@@ -765,6 +765,74 @@ config SM_DEBUGCC_6150
 	  Say Y if you want to support the debug clocks such as
 	  clock measurement functionality.
 
+config CLOCK_CPU_OSM
+	tristate "OSM CPU Clock Controller"
+	depends on COMMON_CLK_QCOM
+	help
+	  Support the Qualcomm OSM CPU clock controller used by SM6150 and
+	  SDMMAGPIE platforms.
+
+config MSM_CAMCC_SDMMAGPIE
+	tristate "SDMMAGPIE Camera Clock Controller"
+	depends on COMMON_CLK_QCOM
+	help
+	  Support for the camera clock controller on Qualcomm Technologies, Inc
+	  SDMMAGPIE devices.
+	  Say Y if you want to support camera devices and functionality such as
+	  capturing pictures.
+
+config MSM_DISPCC_SDMMAGPIE
+	tristate "SDMMAGPIE Display Clock Controller"
+	depends on COMMON_CLK_QCOM
+	help
+	  Support for the display clock controller on Qualcomm Technologies, Inc
+	  SDMMAGPIE devices.
+	  Say Y if you want to support display devices and functionality such as
+	  splash screen.
+
+config MSM_GCC_SDMMAGPIE
+	tristate "SDMMAGPIE Global Clock Controller"
+	depends on COMMON_CLK_QCOM
+	select QCOM_GDSC
+	help
+	  Support for the global clock controller on Qualcomm Technologies, Inc
+	  SDMMAGPIE devices.
+	  Say Y if you want to use peripheral devices such as UART, SPI, I2C,
+	  USB, UFS, SD/eMMC, PCIe, etc.
+
+config MSM_VIDEOCC_SDMMAGPIE
+	tristate "SDMMAGPIE Video Clock Controller"
+	depends on COMMON_CLK_QCOM
+	help
+	  Support for video clocks on Qualcomm Technologies, Inc.
+	  SDMMAGPIE devices.
+	  Say Y if you want to support video devices and functionality such as
+	  video encode/decode.
+
+config MSM_NPUCC_SDMMAGPIE
+	tristate "SDMMAGPIE NPU Clock Controller"
+	depends on COMMON_CLK_QCOM
+	help
+	  Support for the NPU clock controller on Qualcomm Technologies, Inc
+	  SDMMAGPIE devices.
+	  Say Y if you want to enable use of the Network Processing Unit.
+
+config MSM_GPUCC_SDMMAGPIE
+	tristate "SDMMAGPIE graphics Clock Controller"
+	depends on COMMON_CLK_QCOM
+	help
+	  Support for the graphics clock controller on Qualcomm Technologies, Inc.
+	  SDMMAGPIE devices.
+	  Say Y if you want to support graphics clocks.
+
+config MSM_DEBUGCC_SDMMAGPIE
+	tristate "SDMMAGPIE Debug Clock Controller"
+	depends on COMMON_CLK_QCOM
+	help
+	  Support for the debug clock controller on Qualcomm Technologies, Inc
+	  SDMMAGPIE devices.
+	  Say Y if you want to support the clock measurement functionality.
+
 config SDW_GCC_MONACO
 	tristate "MONACO Global Clock Controller"
 	select QCOM_GDSC

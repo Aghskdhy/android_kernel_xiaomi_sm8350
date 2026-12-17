@@ -680,6 +680,28 @@ void clk_hw_set_rate_range(struct clk_hw *hw, unsigned long min_rate,
 EXPORT_SYMBOL_GPL(clk_hw_set_rate_range);
 
 /*
+ * Aggregate enabled sibling rates, excluding the requesting clock. Compare
+ * hardware pointers because clk_hw->init is cleared after registration.
+ */
+unsigned long clk_aggregate_rate(struct clk_hw *hw,
+				const struct clk_core *parent)
+{
+	struct clk_core *child;
+	unsigned long aggregate_rate = 0;
+
+	if (!hw || !parent)
+		return 0;
+
+	hlist_for_each_entry(child, &parent->children, child_node) {
+		if (child->enable_count && child->hw != hw)
+			aggregate_rate = max(child->rate, aggregate_rate);
+	}
+
+	return aggregate_rate;
+}
+EXPORT_SYMBOL_GPL(clk_aggregate_rate);
+
+/*
  * __clk_mux_determine_rate - clk_ops::determine_rate implementation for a mux type clk
  * @hw: mux type clk to determine rate on
  * @req: rate request, also used to return preferred parent and frequencies
