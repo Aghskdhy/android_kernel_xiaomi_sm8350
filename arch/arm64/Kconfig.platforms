@@ -261,6 +261,24 @@ config ARCH_SA6155
 	  SA6155 chipset. If you do not wish to build a kernel that
 	  runs on this chipset or if you are unsure, say 'N' here.
 
+config ARCH_SM6150
+	bool "Enable Support for Qualcomm Technologies, Inc. SM6150"
+	depends on ARCH_QCOM
+	select COMMON_CLK
+	select COMMON_CLK_QCOM
+	help
+	  This enables support for Qualcomm Technologies, Inc. SM6150-based
+	  platforms.
+
+config ARCH_SDMMAGPIE
+	bool "Enable Support for Qualcomm Technologies, Inc. SDMMAGPIE"
+	depends on ARCH_QCOM
+	select COMMON_CLK
+	select COMMON_CLK_QCOM
+	help
+	  This enables support for Qualcomm Technologies, Inc. SDMMAGPIE
+	  platforms, including the SM7150-AC platform used by Xiaomi Surya.
+
 config ARCH_DIREWOLF
 	bool "Enable Support for Qualcomm Technologies, Inc. DIREWOLF AU"
 	depends on ARCH_QCOM
