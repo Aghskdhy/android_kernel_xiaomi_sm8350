@@ -1541,8 +1541,6 @@ static const struct msm_pinctrl_soc_data sdmmagpie_pinctrl = {
 	.ngroups = ARRAY_SIZE(sdmmagpie_groups),
 	.ngpios = 119,
 	.dir_conn = sdmmagpie_dir_conn,
-	.n_dir_conns = ARRAY_SIZE(sdmmagpie_dir_conn),
-	.dir_conn_irq_base = 216,
 };
 
 static int sdmmagpie_pinctrl_probe(struct platform_device *pdev)
