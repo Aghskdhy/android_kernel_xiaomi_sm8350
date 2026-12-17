@@ -557,6 +557,7 @@ static const struct of_device_id qcom_pdc_match_table[] = {
 	{ .compatible = "qcom,shima-pdc" },
 	{ .compatible = "qcom,sm8150-pdc" },
 	{ .compatible = "qcom,sm6150-pdc" },
+	{ .compatible = "qcom,pdc-sdmmagpie" },
 	{ .compatible = "qcom,yupik-pdc" },
 	{}
 };

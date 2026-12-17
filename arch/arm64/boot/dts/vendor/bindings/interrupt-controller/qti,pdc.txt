@@ -53,6 +53,13 @@ Properties:
 	Value type: <phandle>
 	Definition: Specifies the interrupt parent necessary for hierarchical domain to operate.
 
+- qcom,pdc-ranges:
+	Usage: required
+	Value type: <prop-encoded-array>
+	Definition: Contains triples of <pin-base parent-irq-base count> entries.
+			Each triple maps a contiguous range of PDC GPIO pins to the
+			corresponding GIC parent interrupt numbers.
+
 - interrupt-controller:
 	Usage: required
 	Value type: <bool>
@@ -60,10 +67,11 @@ Properties:
 
 Example:
 
-pdcgic: interrupt-controller@0xb220000{
-	compatible = "qcom,pdc-sdm845";
-	reg = <0xb220000 0x30000>;
+pdc: interrupt-controller@b220000 {
+	compatible = "qcom,pdc-sdmmagpie";
+	reg = <0xb220000 0x400>;
 	#interrupt-cells = <3>;
 	interrupt-parent = <&intc>;
 	interrupt-controller;
+	qcom,pdc-ranges = <0 512 94>, <94 641 31>, <125 95 1>;
 };
