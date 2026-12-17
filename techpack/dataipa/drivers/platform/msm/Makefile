@@ -26,6 +26,15 @@ include $(srctree)/techpack/dataipa/config/dataipa_GKI.conf
 endif
 endif
 
+ifeq ($(CONFIG_ARCH_SDMMAGPIE), y)
+LINUXINCLUDE    += -include $(srctree)/techpack/dataipa/config/dataipa.h
+ifeq ($(CONFIG_QGKI),y)
+include $(srctree)/techpack/dataipa/config/dataipa_QGKI.conf
+else
+include $(srctree)/techpack/dataipa/config/dataipa_GKI.conf
+endif
+endif
+
 ifeq ($(CONFIG_QTI_QUIN_GVM),y)
 LINUXINCLUDE    += -include $(srctree)/techpack/dataipa/config/dataipa_gsi_V1.h
 ifeq ($(CONFIG_QGKI),y)

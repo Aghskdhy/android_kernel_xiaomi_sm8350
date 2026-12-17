@@ -275,6 +275,8 @@ config ARCH_SDMMAGPIE
 	depends on ARCH_QCOM
 	select COMMON_CLK
 	select COMMON_CLK_QCOM
+	select DRM_MIPI_DSI if DRM
+	select V4L2_MEM2MEM_DEV if VIDEOBUF2_CORE
 	help
 	  This enables support for Qualcomm Technologies, Inc. SDMMAGPIE
 	  platforms, including the SM7150-AC platform used by Xiaomi Surya.
