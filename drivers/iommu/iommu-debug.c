@@ -437,12 +437,13 @@ static void iommu_debug_device_profiling(struct seq_file *s,
 		int i;
 		unsigned long align_mask = ~0UL;
 
-		if (IS_ENABLED(CONFIG_IOMMU_LIMIT_IOVA_ALIGNMENT))
-			align_mask <<= min_t(unsigned long,
-					     CONFIG_IOMMU_IOVA_ALIGNMENT +
-					     PAGE_SHIFT, fls_long(size - 1));
-		else
-			align_mask <<= fls_long(size - 1);
+#ifdef CONFIG_IOMMU_LIMIT_IOVA_ALIGNMENT
+		align_mask <<= min_t(unsigned long,
+				     CONFIG_IOMMU_IOVA_ALIGNMENT + PAGE_SHIFT,
+				     fls_long(size - 1));
+#else
+		align_mask <<= fls_long(size - 1);
+#endif
 
 		align_mask = ~align_mask;
 
@@ -503,12 +504,13 @@ static void iommu_debug_device_profiling(struct seq_file *s,
 		int i;
 		unsigned long align_mask = ~0UL;
 
-		if (IS_ENABLED(CONFIG_IOMMU_LIMIT_IOVA_ALIGNMENT))
-			align_mask <<= min_t(unsigned long,
-					     CONFIG_IOMMU_IOVA_ALIGNMENT +
-					     PAGE_SHIFT, fls_long(size - 1));
-		else
-			align_mask <<= fls_long(size - 1);
+#ifdef CONFIG_IOMMU_LIMIT_IOVA_ALIGNMENT
+		align_mask <<= min_t(unsigned long,
+				     CONFIG_IOMMU_IOVA_ALIGNMENT + PAGE_SHIFT,
+				     fls_long(size - 1));
+#else
+		align_mask <<= fls_long(size - 1);
+#endif
 
 		align_mask = ~align_mask;
 
