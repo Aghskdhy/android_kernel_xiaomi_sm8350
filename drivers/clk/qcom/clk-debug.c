@@ -184,6 +184,7 @@ static u8 clk_debug_mux_get_parent(struct clk_hw *hw)
 static int clk_debug_mux_set_parent(struct clk_hw *hw, u8 index)
 {
 	struct clk_debug_mux *mux = to_clk_measure(hw);
+	u32 post_div_val;
 	int ret;
 
 	if (!mux->mux_sels)
@@ -197,9 +198,11 @@ static int clk_debug_mux_set_parent(struct clk_hw *hw, u8 index)
 		return ret;
 
 	/* Set the mux's post divider bits */
+	post_div_val = mux->post_div_vals ? mux->post_div_vals[index] :
+					 mux->post_div_val;
 	return regmap_update_bits(mux->regmap, mux->post_div_offset,
 		mux->post_div_mask,
-		(mux->post_div_val - 1) << mux->post_div_shift);
+		(post_div_val - 1) << mux->post_div_shift);
 }
 
 const struct clk_ops clk_debug_mux_ops = {
@@ -250,18 +253,22 @@ static u32 get_mux_divs(struct clk_hw *mux)
 	struct clk_debug_mux *meas = to_clk_measure(mux);
 	struct clk_hw *parent;
 	u32 div_val;
+	int i;
 
 	if (!mux || !(clk_hw_get_flags(mux) & CLK_IS_MEASURE))
 		return 1;
 
-	WARN_ON(!meas->post_div_val);
-	div_val = meas->post_div_val;
-
-	if (meas->pre_div_vals) {
-		int i = clk_debug_mux_get_parent(mux);
-
-		div_val *= meas->pre_div_vals[i];
+	if (meas->post_div_vals || meas->pre_div_vals) {
+		i = clk_debug_mux_get_parent(mux);
+		div_val = meas->post_div_vals ? meas->post_div_vals[i] :
+					    meas->post_div_val;
+		if (meas->pre_div_vals)
+			div_val *= meas->pre_div_vals[i];
+	} else {
+		div_val = meas->post_div_val;
 	}
+
+	WARN_ON(!div_val);
 	parent = clk_hw_get_parent(mux);
 	return div_val * get_mux_divs(parent);
 }

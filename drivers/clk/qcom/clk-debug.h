@@ -40,7 +40,7 @@ struct measure_clk_data {
  * struct clk_debug_mux - Structure of clock debug mux
  *
  * @mux_sels:		indicates the debug mux index at recursive debug mux.
- * @pre_div_val:	optional divider values for clocks that were pre-divided
+ * @pre_div_vals:	optional divider values for clocks that were pre-divided
 			before feeding into the debug muxes
  * @num_parents:	number of parents
  * @regmap:		regmaps of debug mux
@@ -58,6 +58,8 @@ struct measure_clk_data {
 			mux.
  * @post_div_shift:	indicates the shift required for post divider
 			selection in primary mux.
+ * @post_div_val:	default post-divider value for mux parents.
+ * @post_div_vals:	optional per-parent post-divider values.
  * @period_offset:	offset of the period register used to read to determine
 			the mc clock period
  * @hw:			handle between common and hardware-specific interfaces.
@@ -77,6 +79,7 @@ struct clk_debug_mux {
 	u32 post_div_mask;
 	u32 post_div_shift;
 	u32 post_div_val;
+	u32 *post_div_vals;
 	u32 period_offset;
 	struct clk_hw hw;
 };
