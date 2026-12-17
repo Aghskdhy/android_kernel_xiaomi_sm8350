@@ -36,11 +36,9 @@ LINUXINCLUDE    += \
 		   -I$(srctree)/techpack/display/include
 USERINCLUDE     += -I$(srctree)/techpack/display/include/uapi/display
 
-ifeq ($(CONFIG_ARCH_LITO), y)
+# SDMMAGPIE (SM7150-AC) uses the SAIP display feature set as well.
+ifneq ($(filter y,$(CONFIG_ARCH_LITO) $(CONFIG_ARCH_SDMMAGPIE)),)
 include $(srctree)/techpack/display/config/saipdisp.conf
-endif
-
-ifeq ($(CONFIG_ARCH_LITO), y)
 LINUXINCLUDE    += -include $(srctree)/techpack/display/config/saipdispconf.h
 endif
 

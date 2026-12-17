@@ -1,0 +1,18 @@
+/* SPDX-License-Identifier: GPL-2.0-only */
+
+/dts-v1/;
+
+#include "sdmmagpie.dtsi"
+#include "display/sdmmagpie-surya-display.dtsi"
+
+/ {
+	model = "Xiaomi Redmi Note 10 Pro (Surya)";
+	compatible = "xiaomi,surya", "qcom,sdmmagpie";
+	qcom,pmic-name = "PM6150";
+	qcom,board-id = <0 0>;
+};
+
+&ufshc_mem {
+	spm-level = <3>;
+	rpm-level = <3>;
+};

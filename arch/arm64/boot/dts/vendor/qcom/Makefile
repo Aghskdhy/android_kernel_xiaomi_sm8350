@@ -477,7 +477,9 @@ dtb-$(CONFIG_ARCH_SA8195)	+= sa8195p-adp-star.dtb \
 endif
 
 dtb-$(CONFIG_ARCH_SA2150P) += sa2150p-ccard-emmc.dtb
-dtb-$(CONFIG_ARCH_SDMMAGPIE) += sdmmagpie.dtb
+dtb-$(CONFIG_ARCH_SDMMAGPIE) += \
+	sdmmagpie.dtb \
+	sdmmagpie-surya.dtb
 endif
 
 ifeq ($(CONFIG_ARCH_LAHAINA), y)
