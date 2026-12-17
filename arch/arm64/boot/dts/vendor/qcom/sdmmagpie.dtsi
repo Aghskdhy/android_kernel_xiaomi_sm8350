@@ -3266,6 +3266,9 @@
 
 &pm6150l_clkdiv {
 	clocks = <&clock_rpmh RPMH_CXO_CLK>;
+	assigned-clocks = <&pm6150l_clkdiv 1>;
+	assigned-clock-rates = <9600000>;
+	status = "okay";
 };
 
 #include "sdmmagpie-pinctrl.dtsi"
