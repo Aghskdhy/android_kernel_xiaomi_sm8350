@@ -18,7 +18,6 @@
 
 /*
  * SCT entry contains of the following parameters
- * name: Name of the client's use case for which the llcc slice is used
  * uid: Unique id for the client's use case
  * slice_id: llcc slice id for each client
  * max_cap: The maximum capacity of the cache slice provided in KB
@@ -39,9 +38,8 @@
  *               collapse.
  * activate_on_init: Activate the slice immidiately after the SCT is programmed
  */
-#define SCT_ENTRY(n, uid, sid, mc, p, fs, bway, rway, cmod, ptw, dca, rp, a) \
+#define SCT_ENTRY(uid, sid, mc, p, fs, bway, rway, cmod, ptw, dca, rp, a) \
 	{					\
-		.name = n,			\
 		.usecase_id = uid,		\
 		.slice_id = sid,		\
 		.max_cap = mc,			\
@@ -57,11 +55,11 @@
 	}
 
 static struct llcc_slice_config sdmmagpie_data[] =  {
-	SCT_ENTRY("cpuss",       1,  1, 512, 1, 0, 0xF, 0x0, 0, 0, 0, 1, 1),
-	SCT_ENTRY("modem",       8,  8, 128, 2, 0, 0xF, 0x0, 0, 0, 0, 1, 0),
-	SCT_ENTRY("gpuhtw",     11, 11, 256, 1, 1, 0xF, 0x0, 0, 0, 0, 1, 0),
-	SCT_ENTRY("gpu",        12, 12, 256, 1, 1, 0xF, 0x0, 0, 0, 0, 1, 0),
-	SCT_ENTRY("npu",        23, 23, 512, 1, 0, 0xF, 0x0, 0, 0, 0, 1, 0),
+	SCT_ENTRY(LLCC_CPUSS,    1, 512, 1, 0, 0xF, 0x0, 0, 0, 0, 1, 1),
+	SCT_ENTRY(LLCC_MDM,      8, 128, 2, 0, 0xF, 0x0, 0, 0, 0, 1, 0),
+	SCT_ENTRY(LLCC_GPUHTW,  11, 256, 1, 1, 0xF, 0x0, 0, 0, 0, 1, 0),
+	SCT_ENTRY(LLCC_GPU,     12, 256, 1, 1, 0xF, 0x0, 0, 0, 0, 1, 0),
+	SCT_ENTRY(LLCC_NPU,     23, 512, 1, 0, 0xF, 0x0, 0, 0, 0, 1, 0),
 };
 
 static int sdmmagpie_qcom_llcc_probe(struct platform_device *pdev)
