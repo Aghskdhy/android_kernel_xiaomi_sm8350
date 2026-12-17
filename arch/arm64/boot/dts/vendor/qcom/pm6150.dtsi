@@ -81,61 +81,61 @@
 
 			/* Channel nodes */
 			ref_gnd {
-				reg = <ADC_REF_GND>;
+				reg = <ADC5_REF_GND>;
 				label = "ref_gnd";
 				qcom,pre-scaling = <1 1>;
 			};
 
 			vref_1p25 {
-				reg = <ADC_1P25VREF>;
+				reg = <ADC5_1P25VREF>;
 				label = "vref_1p25";
 				qcom,pre-scaling = <1 1>;
 			};
 
 			die_temp {
-				reg = <ADC_DIE_TEMP>;
+				reg = <ADC5_DIE_TEMP>;
 				label = "die_temp";
 				qcom,pre-scaling = <1 1>;
 			};
 
 			vph_pwr {
-				reg = <ADC_VPH_PWR>;
+				reg = <ADC5_VPH_PWR>;
 				label = "vph_pwr";
 				qcom,pre-scaling = <1 3>;
 			};
 
 			vbat_sns {
-				reg = <ADC_VBAT_SNS>;
+				reg = <ADC5_VBAT_SNS>;
 				label = "vbat_sns";
 				qcom,pre-scaling = <1 3>;
 			};
 
 			vcoin {
-				reg = <ADC_VCOIN>;
+				reg = <ADC5_VCOIN>;
 				label = "vcoin";
 				qcom,pre-scaling = <1 3>;
 			};
 
 			usb_in_i_uv {
-				reg = <ADC_USB_IN_I>;
+				reg = <ADC5_USB_IN_I>;
 				label = "usb_in_i_uv";
 				qcom,pre-scaling = <1 1>;
 			};
 
 			usb_in_v_div_16 {
-				reg = <ADC_USB_IN_V_16>;
+				reg = <ADC5_USB_IN_V_16>;
 				label = "usb_in_v_div_16";
 				qcom,pre-scaling = <1 16>;
 			};
 
 			chg_temp {
-				reg = <ADC_CHG_TEMP>;
+				reg = <ADC5_CHG_TEMP>;
 				label = "chg_temp";
 				qcom,pre-scaling = <1 1>;
 			};
 
 			bat_therm {
-				reg = <ADC_BAT_THERM_PU2>;
+				reg = <ADC5_BAT_THERM_100K_PU>;
 				label = "bat_therm";
 				qcom,ratiometric;
 				qcom,hw-settle-time = <200>;
@@ -143,7 +143,7 @@
 			};
 
 			bat_therm_30k {
-				reg = <ADC_BAT_THERM_PU1>;
+				reg = <ADC5_BAT_THERM_30K_PU>;
 				label = "bat_therm_30k";
 				qcom,ratiometric;
 				qcom,hw-settle-time = <200>;
@@ -151,7 +151,7 @@
 			};
 
 			bat_therm_400k {
-				reg = <ADC_BAT_THERM_PU3>;
+				reg = <ADC5_BAT_THERM_400K_PU>;
 				label = "bat_therm_400k";
 				qcom,ratiometric;
 				qcom,hw-settle-time = <200>;
@@ -159,7 +159,7 @@
 			};
 
 			bat_id {
-				reg = <ADC_BAT_ID_PU2>;
+				reg = <ADC5_BAT_ID_100K_PU>;
 				label = "bat_id";
 				qcom,ratiometric;
 				qcom,hw-settle-time = <200>;
@@ -167,7 +167,7 @@
 			};
 
 			xo_therm {
-				reg = <ADC_XO_THERM_PU2>;
+				reg = <ADC5_XO_THERM_100K_PU>;
 				label = "xo_therm";
 				qcom,ratiometric;
 				qcom,hw-settle-time = <200>;
@@ -175,25 +175,25 @@
 			};
 
 			chg_sbux {
-				reg = <ADC_SBUx>;
+				reg = <ADC5_SBUx>;
 				label = "chg_sbux";
 				qcom,pre-scaling = <1 3>;
 			};
 
 			mid_chg_div6 {
-				reg = <ADC_MID_CHG_DIV6>;
+				reg = <ADC5_MID_CHG_DIV6>;
 				label = "chg_mid";
 				qcom,pre-scaling = <1 6>;
 			};
 
 			v_i_int_ext {
-				reg = <ADC_INT_EXT_ISENSE_VBAT_VDATA>;
+				reg = <ADC5_INT_EXT_ISENSE_VBAT_VDATA>;
 				label = "v_i_int_vbat_vdata";
 				qcom,pre-scaling = <1 1>;
 			};
 
 			v_i_parallel {
-				reg = <ADC_PARALLEL_ISENSE_VBAT_VDATA>;
+				reg = <ADC5_PARALLEL_ISENSE_VBAT_VDATA>;
 				label = "v_i_parallel_vbat_vdata";
 				qcom,pre-scaling = <1 1>;
 			};
@@ -424,8 +424,8 @@
 			#size-cells = <1>;
 
 			qcom,pmic-revid = <&pm6150_revid>;
-			io-channels = <&pm6150_vadc ADC_BAT_THERM_PU2>,
-				      <&pm6150_vadc ADC_BAT_ID_PU2>;
+			io-channels = <&pm6150_vadc ADC5_BAT_THERM_100K_PU>,
+				      <&pm6150_vadc ADC5_BAT_ID_100K_PU>;
 			io-channel-names = "batt-therm",
 					   "batt-id";
 

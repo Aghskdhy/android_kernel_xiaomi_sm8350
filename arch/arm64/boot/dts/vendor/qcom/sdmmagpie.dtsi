@@ -20,7 +20,7 @@
 #include <dt-bindings/clock/qcom,npucc-sdmmagpie.h>
 #include <dt-bindings/clock/qcom,rpmh.h>
 #include <dt-bindings/clock/qcom,aop-qmp.h>
-#include <dt-bindings/regulator/qcom,rpmh-regulator.h>
+#include <dt-bindings/regulator/qcom,rpmh-regulator-levels.h>
 #include <dt-bindings/soc/qcom,tcs-mbox.h>
 #include <dt-bindings/clock/qcom,cpucc-sm8150.h>
 #include <dt-bindings/msm/msm-bus-ids.h>
@@ -3263,10 +3263,14 @@
 #include "sdmmagpie-pm.dtsi"
 #include "pm6150.dtsi"
 #include "pm6150l.dtsi"
+
+&pm6150l_clkdiv {
+	clocks = <&clock_rpmh RPMH_CXO_CLK>;
+};
+
 #include "sdmmagpie-pinctrl.dtsi"
 #include "pm8009.dtsi"
 #include "sdmmagpie-regulator.dtsi"
-#include "sdmmagpie-camera.dtsi"
 #include "sdmmagpie-usb.dtsi"
 #include "sdmmagpie-thermal.dtsi"
 
@@ -3289,7 +3293,7 @@
 
 &pm6150_vadc {
 	rf_pa0_therm {
-		reg = <ADC_AMUX_THM2_PU2>;
+		reg = <ADC5_AMUX_THM2_100K_PU>;
 		label = "rf_pa0_therm";
 		qcom,ratiometric;
 		qcom,hw-settle-time = <200>;
@@ -3297,7 +3301,7 @@
 	};
 
 	rf_pa1_therm {
-		reg = <ADC_AMUX_THM3_PU2>;
+		reg = <ADC5_AMUX_THM3_100K_PU>;
 		label = "rf_pa1_therm";
 		qcom,ratiometric;
 		qcom,hw-settle-time = <200>;
@@ -3305,7 +3309,7 @@
 	};
 
 	quiet_therm {
-		reg = <ADC_AMUX_THM4_PU2>;
+		reg = <ADC5_AMUX_THM4_100K_PU>;
 		label = "quiet_therm";
 		qcom,ratiometric;
 		qcom,hw-settle-time = <200>;
@@ -3314,32 +3318,32 @@
 };
 
 &pm6150_adc_tm {
-	io-channels = <&pm6150_vadc ADC_XO_THERM_PU2>,
-			<&pm6150_vadc ADC_AMUX_THM2_PU2>,
-			<&pm6150_vadc ADC_AMUX_THM3_PU2>,
-			<&pm6150_vadc ADC_AMUX_THM4_PU2>;
+	io-channels = <&pm6150_vadc ADC5_XO_THERM_100K_PU>,
+			<&pm6150_vadc ADC5_AMUX_THM2_100K_PU>,
+			<&pm6150_vadc ADC5_AMUX_THM3_100K_PU>,
+			<&pm6150_vadc ADC5_AMUX_THM4_100K_PU>;
 
 	/* Channel nodes */
 	xo_therm {
-		reg = <ADC_XO_THERM_PU2>;
+		reg = <ADC5_XO_THERM_100K_PU>;
 		qcom,ratiometric;
 		qcom,hw-settle-time = <200>;
 	};
 
 	rf_pa0_therm {
-		reg = <ADC_AMUX_THM2_PU2>;
+		reg = <ADC5_AMUX_THM2_100K_PU>;
 		qcom,ratiometric;
 		qcom,hw-settle-time = <200>;
 	};
 
 	rf_pa1_therm {
-		reg = <ADC_AMUX_THM3_PU2>;
+		reg = <ADC5_AMUX_THM3_100K_PU>;
 		qcom,ratiometric;
 		qcom,hw-settle-time = <200>;
 	};
 
 	quiet_therm {
-		reg = <ADC_AMUX_THM4_PU2>;
+		reg = <ADC5_AMUX_THM4_100K_PU>;
 		qcom,ratiometric;
 		qcom,hw-settle-time = <200>;
 	};
@@ -3350,7 +3354,7 @@
 	pinctrl-0 = <&nvm_therm_default>, <&backlight_therm_default>;
 
 	conn_therm {
-		reg = <ADC_AMUX_THM1_PU2>;
+		reg = <ADC5_AMUX_THM1_100K_PU>;
 		label = "conn_therm";
 		qcom,ratiometric;
 		qcom,hw-settle-time = <200>;
@@ -3358,14 +3362,14 @@
 	};
 
 	smb_therm {
-		reg = <ADC_AMUX_THM2>;
+		reg = <ADC5_AMUX_THM2>;
 		label = "smb_therm";
 		qcom,hw-settle-time = <200>;
 		qcom,pre-scaling = <1 1>;
 	};
 
 	backlight_therm {
-		reg = <ADC_GPIO1_PU2>;
+		reg = <ADC5_GPIO1_100K_PU>;
 		label = "backlight_therm";
 		qcom,ratiometric;
 		qcom,hw-settle-time = <200>;
@@ -3373,7 +3377,7 @@
 	};
 
 	camera_ftherm {
-		reg = <ADC_AMUX_THM3_PU2>;
+		reg = <ADC5_AMUX_THM3_100K_PU>;
 		label = "camera_ftherm";
 		qcom,ratiometric;
 		qcom,hw-settle-time = <200>;
@@ -3381,7 +3385,7 @@
 	};
 
 	nvm_therm {
-		reg = <ADC_GPIO4_PU2>;
+		reg = <ADC5_GPIO4_100K_PU>;
 		label = "nvm_therm";
 		qcom,ratiometric;
 		qcom,hw-settle-time = <200>;
@@ -3406,32 +3410,32 @@
 };
 
 &pm6150l_adc_tm {
-	io-channels = <&pm6150l_vadc ADC_AMUX_THM1_PU2>,
-			<&pm6150l_vadc ADC_AMUX_THM3_PU2>,
-			<&pm6150l_vadc ADC_GPIO1_PU2>,
-			<&pm6150l_vadc ADC_GPIO4_PU2>;
+	io-channels = <&pm6150l_vadc ADC5_AMUX_THM1_100K_PU>,
+			<&pm6150l_vadc ADC5_AMUX_THM3_100K_PU>,
+			<&pm6150l_vadc ADC5_GPIO1_100K_PU>,
+			<&pm6150l_vadc ADC5_GPIO4_100K_PU>;
 
 	/* Channel nodes */
 	conn_therm {
-		reg = <ADC_AMUX_THM1_PU2>;
+		reg = <ADC5_AMUX_THM1_100K_PU>;
 		qcom,ratiometric;
 		qcom,hw-settle-time = <200>;
 	};
 
 	backlight_therm {
-		reg = <ADC_GPIO1_PU2>;
+		reg = <ADC5_GPIO1_100K_PU>;
 		qcom,ratiometric;
 		qcom,hw-settle-time = <200>;
 	};
 
 	camera_ftherm {
-		reg = <ADC_AMUX_THM3_PU2>;
+		reg = <ADC5_AMUX_THM3_100K_PU>;
 		qcom,ratiometric;
 		qcom,hw-settle-time = <200>;
 	};
 
 	nvm_therm {
-		reg = <ADC_GPIO4_PU2>;
+		reg = <ADC5_GPIO4_100K_PU>;
 		qcom,ratiometric;
 		qcom,hw-settle-time = <200>;
 	};
