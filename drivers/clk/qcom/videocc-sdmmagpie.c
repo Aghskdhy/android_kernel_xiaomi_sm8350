@@ -20,6 +20,7 @@
 #include <linux/module.h>
 #include <linux/of.h>
 #include <linux/of_device.h>
+#include <linux/io.h>
 #include <linux/clk.h>
 #include <linux/clk-provider.h>
 #include <linux/regmap.h>
@@ -81,7 +82,7 @@ static struct pll_vco fabia_vco[] = {
 
 static struct alpha_pll_config video_pll0_config = {
 	.l = 0x19,
-	.frac = 0x0,
+	.alpha = 0x0,
 	.config_ctl_val = 0x20485699,
 	.config_ctl_hi_val = 0x00002067,
 	.user_ctl_val = 0x00000001,
@@ -93,13 +94,15 @@ static struct clk_alpha_pll video_pll0 = {
 	.offset = 0x42c,
 	.vco_table = fabia_vco,
 	.num_vco = ARRAY_SIZE(fabia_vco),
-	.type = FABIA_PLL,
+	.regs = clk_alpha_pll_regs[CLK_ALPHA_PLL_TYPE_FABIA],
 	.clkr = {
 		.hw.init = &(struct clk_init_data){
 			.name = "video_pll0",
 			.parent_names = (const char *[]){ "bi_tcxo" },
 			.num_parents = 1,
-			.ops = &clk_fabia_pll_ops,
+			.ops = &clk_alpha_pll_fabia_ops,
+		},
+		.vdd_data = {
 			.vdd_class = &vdd_cx,
 			.num_rate_max = VDD_NUM,
 			.rate_max = (unsigned long[VDD_NUM]) {
@@ -137,6 +140,8 @@ static struct clk_rcg2 video_cc_iris_clk_src = {
 		.num_parents = 5,
 		.flags = CLK_SET_RATE_PARENT,
 		.ops = &clk_rcg2_ops,
+	},
+	.clkr.vdd_data = {
 		.vdd_class = &vdd_cx,
 		.num_rate_max = VDD_NUM,
 		.rate_max = (unsigned long[VDD_NUM]) {
@@ -364,15 +369,15 @@ static int video_multipipe_fixup(struct platform_device *pdev,
 		video_pll0_config.l = 0x14;
 		video_cc_iris_clk_src.freq_tbl =
 				ftbl_video_cc_iris_multipipe_clk_src;
-		video_cc_iris_clk_src.clkr.hw.init->rate_max[VDD_LOWER] =
+		video_cc_iris_clk_src.clkr.vdd_data.rate_max[VDD_LOWER] =
 				200000000;
-		video_cc_iris_clk_src.clkr.hw.init->rate_max[VDD_LOW] =
+		video_cc_iris_clk_src.clkr.vdd_data.rate_max[VDD_LOW] =
 				200000000;
-		video_cc_iris_clk_src.clkr.hw.init->rate_max[VDD_LOW_L1] =
+		video_cc_iris_clk_src.clkr.vdd_data.rate_max[VDD_LOW_L1] =
 				200000000;
-		video_cc_iris_clk_src.clkr.hw.init->rate_max[VDD_NOMINAL] =
+		video_cc_iris_clk_src.clkr.vdd_data.rate_max[VDD_NOMINAL] =
 				200000000;
-		video_cc_iris_clk_src.clkr.hw.init->rate_max[VDD_HIGH] =
+		video_cc_iris_clk_src.clkr.vdd_data.rate_max[VDD_HIGH] =
 				200000000;
 	}
 

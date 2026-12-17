@@ -140,6 +140,109 @@ const struct clk_ops clk_branch_ops = {
 };
 EXPORT_SYMBOL_GPL(clk_branch_ops);
 
+static int clk_branch2_set_rate(struct clk_hw *hw, unsigned long rate,
+				unsigned long parent_rate)
+{
+	struct clk_branch *branch = to_clk_branch(hw);
+	struct clk_hw *parent = clk_hw_get_parent(hw);
+	unsigned long curr_rate, new_rate, other_rate = 0;
+	int ret;
+
+	if (!parent)
+		return -EPERM;
+
+	if (!branch->aggr_sibling_rates) {
+		branch->rate = parent_rate;
+		return 0;
+	}
+
+	other_rate = clk_aggregate_rate(hw, parent->core);
+	curr_rate = max(other_rate, branch->rate);
+	new_rate = max(other_rate, rate);
+
+	if (new_rate != curr_rate) {
+		ret = clk_set_rate(parent->clk, new_rate);
+		if (ret) {
+			pr_err("Failed to scale %s to %lu\n",
+			       clk_hw_get_name(parent), new_rate);
+			return ret;
+		}
+	}
+
+	branch->rate = rate;
+	return 0;
+}
+
+static long clk_branch2_round_rate(struct clk_hw *hw, unsigned long rate,
+				   unsigned long *parent_rate)
+{
+	struct clk_hw *parent = clk_hw_get_parent(hw);
+	long rrate;
+
+	if (!parent)
+		return -EPERM;
+
+	rrate = clk_hw_round_rate(parent, rate);
+	if (rrate > 0)
+		*parent_rate = rrate;
+	else if (!rrate)
+		pr_warn("Failed to get the parent's (%s) rounded rate\n",
+			clk_hw_get_name(parent));
+
+	return rrate;
+}
+
+static unsigned long clk_branch2_recalc_rate(struct clk_hw *hw,
+					     unsigned long parent_rate)
+{
+	struct clk_branch *branch = to_clk_branch(hw);
+
+	return branch->aggr_sibling_rates ? branch->rate : parent_rate;
+}
+
+static int clk_branch2_prepare(struct clk_hw *hw)
+{
+	struct clk_branch *branch = to_clk_branch(hw);
+	struct clk_hw *parent = clk_hw_get_parent(hw);
+	unsigned long curr_rate;
+	int ret;
+
+	if (branch->aggr_sibling_rates) {
+		if (!parent)
+			return -EINVAL;
+
+		curr_rate = clk_aggregate_rate(hw, parent->core);
+		if (branch->rate > curr_rate) {
+			ret = clk_set_rate(parent->clk, branch->rate);
+			if (ret) {
+				pr_err("Failed to scale %s to %lu\n",
+				       clk_hw_get_name(parent), branch->rate);
+				return ret;
+			}
+		}
+	}
+
+	return clk_prepare_regmap(hw);
+}
+
+static void clk_branch2_unprepare(struct clk_hw *hw)
+{
+	struct clk_branch *branch = to_clk_branch(hw);
+	struct clk_hw *parent = clk_hw_get_parent(hw);
+	unsigned long curr_rate, new_rate;
+
+	if (branch->aggr_sibling_rates && parent) {
+		new_rate = clk_aggregate_rate(hw, parent->core);
+		curr_rate = max(new_rate, branch->rate);
+		if (new_rate < curr_rate &&
+		    clk_set_rate(parent->clk, new_rate))
+			pr_err("Failed to scale %s to %lu\n",
+			       clk_hw_get_name(parent), new_rate);
+	}
+
+	clk_unprepare_regmap(hw);
+}
+
 static int clk_branch2_enable(struct clk_hw *hw)
 {
 	return clk_branch_toggle(hw, true, clk_branch2_check_halt);
@@ -260,10 +363,13 @@ static void clk_branch2_init(struct clk_hw *hw)
 }
 
 const struct clk_ops clk_branch2_ops = {
-	.prepare = clk_prepare_regmap,
-	.unprepare = clk_unprepare_regmap,
+	.prepare = clk_branch2_prepare,
+	.unprepare = clk_branch2_unprepare,
 	.pre_rate_change = clk_pre_change_regmap,
 	.post_rate_change = clk_post_change_regmap,
+	.set_rate = clk_branch2_set_rate,
+	.round_rate = clk_branch2_round_rate,
+	.recalc_rate = clk_branch2_recalc_rate,
 	.enable = clk_branch2_enable,
 	.disable = clk_branch2_disable,
 	.is_enabled = clk_is_enabled_regmap,

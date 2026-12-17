@@ -15,7 +15,7 @@
 #define __DRIVERS_CLK_QCOM_VDD_LEVEL_SDMMAGPIE_H
 
 #include <linux/regulator/consumer.h>
-#include <dt-bindings/regulator/qcom,rpmh-regulator.h>
+#include <dt-bindings/regulator/qcom,rpmh-regulator-levels.h>
 
 enum vdd_levels {
 	VDD_NONE,
@@ -29,7 +29,7 @@ enum vdd_levels {
 };
 
 static int vdd_corner[] = {
-	RPMH_REGULATOR_LEVEL_OFF,		/* VDD_NONE */
+	0,					/* VDD_NONE */
 	RPMH_REGULATOR_LEVEL_MIN_SVS,		/* VDD_MIN */
 	RPMH_REGULATOR_LEVEL_LOW_SVS,		/* VDD_LOWER */
 	RPMH_REGULATOR_LEVEL_SVS,		/* VDD_LOW */

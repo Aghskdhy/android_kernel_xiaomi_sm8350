@@ -199,7 +199,7 @@ static struct pll_vco fabia_vco[] = {
 /* 1200MHz configuration */
 static const struct alpha_pll_config cam_cc_pll0_config = {
 	.l = 0x3E,
-	.frac = 0x8000,
+	.alpha = 0x8000,
 	.post_div_mask = 0xff << 8,
 	.post_div_val = 0x31 << 8,
 	.test_ctl_val = 0x40000000,
@@ -209,13 +209,15 @@ static struct clk_alpha_pll cam_cc_pll0 = {
 	.offset = 0x0,
 	.vco_table = fabia_vco,
 	.num_vco = ARRAY_SIZE(fabia_vco),
-	.type = FABIA_PLL,
+	.regs = clk_alpha_pll_regs[CLK_ALPHA_PLL_TYPE_FABIA],
 	.clkr = {
 		.hw.init = &(struct clk_init_data){
 			.name = "cam_cc_pll0",
 			.parent_names = (const char *[]){ "bi_tcxo" },
 			.num_parents = 1,
-			.ops = &clk_fabia_pll_ops,
+			.ops = &clk_alpha_pll_fabia_ops,
+		},
+		.vdd_data = {
 			.vdd_class = &vdd_mx,
 			.num_rate_max = VDD_NUM,
 			.rate_max = (unsigned long[VDD_NUM]) {
@@ -252,7 +254,7 @@ static struct clk_fixed_factor cam_cc_pll0_out_odd = {
 /* 680MHz configuration */
 static const struct alpha_pll_config cam_cc_pll1_config = {
 	.l = 0x23,
-	.frac = 0x6AAA,
+	.alpha = 0x6AAA,
 	.post_div_mask = 0xf << 8,
 	.post_div_val = 0x1 << 8,
 	.test_ctl_val = 0x40000000,
@@ -262,13 +264,15 @@ static struct clk_alpha_pll cam_cc_pll1 = {
 	.offset = 0x1000,
 	.vco_table = fabia_vco,
 	.num_vco = ARRAY_SIZE(fabia_vco),
-	.type = FABIA_PLL,
+	.regs = clk_alpha_pll_regs[CLK_ALPHA_PLL_TYPE_FABIA],
 	.clkr = {
 		.hw.init = &(struct clk_init_data){
 			.name = "cam_cc_pll1",
 			.parent_names = (const char *[]){ "bi_tcxo" },
 			.num_parents = 1,
-			.ops = &clk_fabia_pll_ops,
+			.ops = &clk_alpha_pll_fabia_ops,
+		},
+		.vdd_data = {
 			.vdd_class = &vdd_mx,
 			.num_rate_max = VDD_NUM,
 			.rate_max = (unsigned long[VDD_NUM]) {
@@ -306,13 +310,15 @@ static const struct alpha_pll_config cam_cc_pll2_config = {
 
 static struct clk_alpha_pll cam_cc_pll2 = {
 	.offset = 0x2000,
-	.type = AGERA_PLL,
+	.regs = clk_alpha_pll_regs[CLK_ALPHA_PLL_TYPE_AGERA],
 	.clkr = {
 		.hw.init = &(struct clk_init_data){
 			.name = "cam_cc_pll2",
 			.parent_names = (const char *[]){ "bi_tcxo" },
 			.num_parents = 1,
 			.ops = &clk_agera_pll_ops,
+		},
+		.vdd_data = {
 			.vdd_class = &vdd_mx,
 			.num_rate_max = VDD_NUM,
 			.rate_max = (unsigned long[VDD_NUM]) {
@@ -340,7 +346,7 @@ static struct clk_alpha_pll_postdiv cam_cc_pll2_out_aux = {
 	.offset = 0x2000,
 	.post_div_shift = 8,
 	.width = 2,
-	.type = AGERA_PLL,
+	.regs = clk_alpha_pll_regs[CLK_ALPHA_PLL_TYPE_AGERA],
 	.clkr.hw.init = &(struct clk_init_data){
 		.name = "cam_cc_pll2_out_aux",
 		.parent_names = (const char *[]){ "cam_cc_pll2" },
@@ -354,7 +360,7 @@ static struct clk_alpha_pll_postdiv cam_cc_pll2_out_main = {
 	.offset = 0x2000,
 	.post_div_shift = 8,
 	.width = 2,
-	.type = AGERA_PLL,
+	.regs = clk_alpha_pll_regs[CLK_ALPHA_PLL_TYPE_AGERA],
 	.clkr.hw.init = &(struct clk_init_data){
 		.name = "cam_cc_pll2_out_main",
 		.parent_names = (const char *[]){ "cam_cc_pll2" },
@@ -367,7 +373,7 @@ static struct clk_alpha_pll_postdiv cam_cc_pll2_out_main = {
 /* 760MHz configuration */
 static const struct alpha_pll_config cam_cc_pll3_config = {
 	.l = 0x27,
-	.frac = 0x9555,
+	.alpha = 0x9555,
 	.post_div_mask = 0xf << 8,
 	.post_div_val = 0x1 << 8,
 	.test_ctl_val = 0x40000000,
@@ -377,13 +383,15 @@ static struct clk_alpha_pll cam_cc_pll3 = {
 	.offset = 0x3000,
 	.vco_table = fabia_vco,
 	.num_vco = ARRAY_SIZE(fabia_vco),
-	.type = FABIA_PLL,
+	.regs = clk_alpha_pll_regs[CLK_ALPHA_PLL_TYPE_FABIA],
 	.clkr = {
 		.hw.init = &(struct clk_init_data){
 			.name = "cam_cc_pll3",
 			.parent_names = (const char *[]){ "bi_tcxo" },
 			.num_parents = 1,
-			.ops = &clk_fabia_pll_ops,
+			.ops = &clk_alpha_pll_fabia_ops,
+		},
+		.vdd_data = {
 			.vdd_class = &vdd_mx,
 			.num_rate_max = VDD_NUM,
 			.rate_max = (unsigned long[VDD_NUM]) {
@@ -411,13 +419,15 @@ static struct clk_alpha_pll cam_cc_pll4 = {
 	.offset = 0x4000,
 	.vco_table = fabia_vco,
 	.num_vco = ARRAY_SIZE(fabia_vco),
-	.type = FABIA_PLL,
+	.regs = clk_alpha_pll_regs[CLK_ALPHA_PLL_TYPE_FABIA],
 	.clkr = {
 		.hw.init = &(struct clk_init_data){
 			.name = "cam_cc_pll4",
 			.parent_names = (const char *[]){ "bi_tcxo" },
 			.num_parents = 1,
-			.ops = &clk_fabia_pll_ops,
+			.ops = &clk_alpha_pll_fabia_ops,
+		},
+		.vdd_data = {
 			.vdd_class = &vdd_mx,
 			.num_rate_max = VDD_NUM,
 			.rate_max = (unsigned long[VDD_NUM]) {
@@ -463,6 +473,8 @@ static struct clk_rcg2 cam_cc_bps_clk_src = {
 		.parent_names = cam_cc_parent_names_0,
 		.num_parents = 6,
 		.ops = &clk_rcg2_ops,
+	},
+	.clkr.vdd_data = {
 		.vdd_class = &vdd_cx,
 		.num_rate_max = VDD_NUM,
 		.rate_max = (unsigned long[VDD_NUM]) {
@@ -495,6 +507,8 @@ static struct clk_rcg2 cam_cc_camnoc_axi_clk_src = {
 		.parent_names = cam_cc_parent_names_0,
 		.num_parents = 6,
 		.ops = &clk_rcg2_ops,
+	},
+	.clkr.vdd_data = {
 		.vdd_class = &vdd_cx,
 		.num_rate_max = VDD_NUM,
 		.rate_max = (unsigned long[VDD_NUM]) {
@@ -523,6 +537,8 @@ static struct clk_rcg2 cam_cc_cci_0_clk_src = {
 		.parent_names = cam_cc_parent_names_0,
 		.num_parents = 6,
 		.ops = &clk_rcg2_ops,
+	},
+	.clkr.vdd_data = {
 		.vdd_class = &vdd_cx,
 		.num_rate_max = VDD_NUM,
 		.rate_max = (unsigned long[VDD_NUM]) {
@@ -541,6 +557,8 @@ static struct clk_rcg2 cam_cc_cci_1_clk_src = {
 		.parent_names = cam_cc_parent_names_0,
 		.num_parents = 6,
 		.ops = &clk_rcg2_ops,
+	},
+	.clkr.vdd_data = {
 		.vdd_class = &vdd_cx,
 		.num_rate_max = VDD_NUM,
 		.rate_max = (unsigned long[VDD_NUM]) {
@@ -567,6 +585,8 @@ static struct clk_rcg2 cam_cc_cphy_rx_clk_src = {
 		.parent_names = cam_cc_parent_names_1,
 		.num_parents = 7,
 		.ops = &clk_rcg2_ops,
+	},
+	.clkr.vdd_data = {
 		.vdd_class = &vdd_cx,
 		.num_rate_max = VDD_NUM,
 		.rate_max = (unsigned long[VDD_NUM]) {
@@ -593,6 +613,8 @@ static struct clk_rcg2 cam_cc_csi0phytimer_clk_src = {
 		.parent_names = cam_cc_parent_names_0,
 		.num_parents = 6,
 		.ops = &clk_rcg2_ops,
+	},
+	.clkr.vdd_data = {
 		.vdd_class = &vdd_cx,
 		.num_rate_max = VDD_NUM,
 		.rate_max = (unsigned long[VDD_NUM]) {
@@ -611,6 +633,8 @@ static struct clk_rcg2 cam_cc_csi1phytimer_clk_src = {
 		.parent_names = cam_cc_parent_names_0,
 		.num_parents = 6,
 		.ops = &clk_rcg2_ops,
+	},
+	.clkr.vdd_data = {
 		.vdd_class = &vdd_cx,
 		.num_rate_max = VDD_NUM,
 		.rate_max = (unsigned long[VDD_NUM]) {
@@ -629,6 +653,8 @@ static struct clk_rcg2 cam_cc_csi2phytimer_clk_src = {
 		.parent_names = cam_cc_parent_names_0,
 		.num_parents = 6,
 		.ops = &clk_rcg2_ops,
+	},
+	.clkr.vdd_data = {
 		.vdd_class = &vdd_cx,
 		.num_rate_max = VDD_NUM,
 		.rate_max = (unsigned long[VDD_NUM]) {
@@ -647,6 +673,8 @@ static struct clk_rcg2 cam_cc_csi3phytimer_clk_src = {
 		.parent_names = cam_cc_parent_names_0,
 		.num_parents = 6,
 		.ops = &clk_rcg2_ops,
+	},
+	.clkr.vdd_data = {
 		.vdd_class = &vdd_cx,
 		.num_rate_max = VDD_NUM,
 		.rate_max = (unsigned long[VDD_NUM]) {
@@ -675,6 +703,8 @@ static struct clk_rcg2 cam_cc_fast_ahb_clk_src = {
 		.parent_names = cam_cc_parent_names_0,
 		.num_parents = 6,
 		.ops = &clk_rcg2_ops,
+	},
+	.clkr.vdd_data = {
 		.vdd_class = &vdd_cx,
 		.num_rate_max = VDD_NUM,
 		.rate_max = (unsigned long[VDD_NUM]) {
@@ -708,6 +738,8 @@ static struct clk_rcg2 cam_cc_fd_core_clk_src = {
 		.num_parents = 7,
 		.flags = CLK_SET_RATE_PARENT,
 		.ops = &clk_rcg2_ops,
+	},
+	.clkr.vdd_data = {
 		.vdd_class = &vdd_cx,
 		.num_rate_max = VDD_NUM,
 		.rate_max = (unsigned long[VDD_NUM]) {
@@ -737,6 +769,8 @@ static struct clk_rcg2 cam_cc_icp_clk_src = {
 		.parent_names = cam_cc_parent_names_0,
 		.num_parents = 6,
 		.ops = &clk_rcg2_ops,
+	},
+	.clkr.vdd_data = {
 		.vdd_class = &vdd_cx,
 		.num_rate_max = VDD_NUM,
 		.rate_max = (unsigned long[VDD_NUM]) {
@@ -767,6 +801,8 @@ static struct clk_rcg2 cam_cc_ife_0_clk_src = {
 		.num_parents = 3,
 		.flags = CLK_SET_RATE_PARENT,
 		.ops = &clk_rcg2_ops,
+	},
+	.clkr.vdd_data = {
 		.vdd_class = &vdd_cx,
 		.num_rate_max = VDD_NUM,
 		.rate_max = (unsigned long[VDD_NUM]) {
@@ -798,6 +834,8 @@ static struct clk_rcg2 cam_cc_ife_0_csid_clk_src = {
 		.parent_names = cam_cc_parent_names_1,
 		.num_parents = 7,
 		.ops = &clk_rcg2_ops,
+	},
+	.clkr.vdd_data = {
 		.vdd_class = &vdd_cx,
 		.num_rate_max = VDD_NUM,
 		.rate_max = (unsigned long[VDD_NUM]) {
@@ -829,6 +867,8 @@ static struct clk_rcg2 cam_cc_ife_1_clk_src = {
 		.num_parents = 3,
 		.flags = CLK_SET_RATE_PARENT,
 		.ops = &clk_rcg2_ops,
+	},
+	.clkr.vdd_data = {
 		.vdd_class = &vdd_cx,
 		.num_rate_max = VDD_NUM,
 		.rate_max = (unsigned long[VDD_NUM]) {
@@ -851,6 +891,8 @@ static struct clk_rcg2 cam_cc_ife_1_csid_clk_src = {
 		.parent_names = cam_cc_parent_names_1,
 		.num_parents = 7,
 		.ops = &clk_rcg2_ops,
+	},
+	.clkr.vdd_data = {
 		.vdd_class = &vdd_cx,
 		.num_rate_max = VDD_NUM,
 		.rate_max = (unsigned long[VDD_NUM]) {
@@ -880,6 +922,8 @@ static struct clk_rcg2 cam_cc_ife_lite_clk_src = {
 		.parent_names = cam_cc_parent_names_0,
 		.num_parents = 6,
 		.ops = &clk_rcg2_ops,
+	},
+	.clkr.vdd_data = {
 		.vdd_class = &vdd_cx,
 		.num_rate_max = VDD_NUM,
 		.rate_max = (unsigned long[VDD_NUM]) {
@@ -902,6 +946,8 @@ static struct clk_rcg2 cam_cc_ife_lite_csid_clk_src = {
 		.parent_names = cam_cc_parent_names_1,
 		.num_parents = 7,
 		.ops = &clk_rcg2_ops,
+	},
+	.clkr.vdd_data = {
 		.vdd_class = &vdd_cx,
 		.num_rate_max = VDD_NUM,
 		.rate_max = (unsigned long[VDD_NUM]) {
@@ -933,6 +979,8 @@ static struct clk_rcg2 cam_cc_ipe_0_clk_src = {
 		.num_parents = 3,
 		.flags = CLK_SET_RATE_PARENT,
 		.ops = &clk_rcg2_ops,
+	},
+	.clkr.vdd_data = {
 		.vdd_class = &vdd_cx,
 		.num_rate_max = VDD_NUM,
 		.rate_max = (unsigned long[VDD_NUM]) {
@@ -955,6 +1003,8 @@ static struct clk_rcg2 cam_cc_jpeg_clk_src = {
 		.parent_names = cam_cc_parent_names_0,
 		.num_parents = 6,
 		.ops = &clk_rcg2_ops,
+	},
+	.clkr.vdd_data = {
 		.vdd_class = &vdd_cx,
 		.num_rate_max = VDD_NUM,
 		.rate_max = (unsigned long[VDD_NUM]) {
@@ -987,6 +1037,8 @@ static struct clk_rcg2 cam_cc_lrme_clk_src = {
 		.parent_names = cam_cc_parent_names_0,
 		.num_parents = 6,
 		.ops = &clk_rcg2_ops,
+	},
+	.clkr.vdd_data = {
 		.vdd_class = &vdd_cx,
 		.num_rate_max = VDD_NUM,
 		.rate_max = (unsigned long[VDD_NUM]) {
@@ -1015,6 +1067,8 @@ static struct clk_rcg2 cam_cc_mclk0_clk_src = {
 		.parent_names = cam_cc_parent_names_2,
 		.num_parents = 3,
 		.ops = &clk_rcg2_ops,
+	},
+	.clkr.vdd_data = {
 		.vdd_class = &vdd_mx,
 		.num_rate_max = VDD_NUM,
 		.rate_max = (unsigned long[VDD_NUM]) {
@@ -1033,6 +1087,8 @@ static struct clk_rcg2 cam_cc_mclk1_clk_src = {
 		.parent_names = cam_cc_parent_names_2,
 		.num_parents = 3,
 		.ops = &clk_rcg2_ops,
+	},
+	.clkr.vdd_data = {
 		.vdd_class = &vdd_mx,
 		.num_rate_max = VDD_NUM,
 		.rate_max = (unsigned long[VDD_NUM]) {
@@ -1051,6 +1107,8 @@ static struct clk_rcg2 cam_cc_mclk2_clk_src = {
 		.parent_names = cam_cc_parent_names_2,
 		.num_parents = 3,
 		.ops = &clk_rcg2_ops,
+	},
+	.clkr.vdd_data = {
 		.vdd_class = &vdd_mx,
 		.num_rate_max = VDD_NUM,
 		.rate_max = (unsigned long[VDD_NUM]) {
@@ -1069,6 +1127,8 @@ static struct clk_rcg2 cam_cc_mclk3_clk_src = {
 		.parent_names = cam_cc_parent_names_2,
 		.num_parents = 3,
 		.ops = &clk_rcg2_ops,
+	},
+	.clkr.vdd_data = {
 		.vdd_class = &vdd_mx,
 		.num_rate_max = VDD_NUM,
 		.rate_max = (unsigned long[VDD_NUM]) {
@@ -1092,6 +1152,8 @@ static struct clk_rcg2 cam_cc_sleep_clk_src = {
 		.parent_names = cam_cc_parent_names_7,
 		.num_parents = 2,
 		.ops = &clk_rcg2_ops,
+	},
+	.clkr.vdd_data = {
 		.vdd_class = &vdd_cx,
 		.num_rate_max = VDD_NUM,
 		.rate_max = (unsigned long[VDD_NUM]) {
@@ -1117,6 +1179,8 @@ static struct clk_rcg2 cam_cc_slow_ahb_clk_src = {
 		.parent_names = cam_cc_parent_names_8,
 		.num_parents = 3,
 		.ops = &clk_rcg2_ops,
+	},
+	.clkr.vdd_data = {
 		.vdd_class = &vdd_cx,
 		.num_rate_max = VDD_NUM,
 		.rate_max = (unsigned long[VDD_NUM]) {
@@ -2183,8 +2247,8 @@ static const struct qcom_cc_desc cam_cc_sdmmagpie_desc = {
 	.config = &cam_cc_sdmmagpie_regmap_config,
 	.clks = cam_cc_sdmmagpie_clocks,
 	.num_clks = ARRAY_SIZE(cam_cc_sdmmagpie_clocks),
-	.hwclks = cam_cc_sdmmagpie_hws,
-	.num_hwclks = ARRAY_SIZE(cam_cc_sdmmagpie_hws),
+	.clk_hws = cam_cc_sdmmagpie_hws,
+	.num_clk_hws = ARRAY_SIZE(cam_cc_sdmmagpie_hws),
 };
 
 static const struct of_device_id cam_cc_sdmmagpie_match_table[] = {

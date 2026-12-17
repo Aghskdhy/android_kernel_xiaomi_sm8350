@@ -203,7 +203,7 @@ static struct clk_alpha_pll gpll0 = {
 	.offset = 0x0,
 	.vco_table = fabia_vco,
 	.num_vco = ARRAY_SIZE(fabia_vco),
-	.type = FABIA_PLL,
+	.regs = clk_alpha_pll_regs[CLK_ALPHA_PLL_TYPE_FABIA],
 	.clkr = {
 		.enable_reg = 0x52000,
 		.enable_mask = BIT(0),
@@ -211,7 +211,7 @@ static struct clk_alpha_pll gpll0 = {
 			.name = "gpll0",
 			.parent_names = (const char *[]){ "bi_tcxo" },
 			.num_parents = 1,
-			.ops = &clk_fabia_fixed_pll_ops,
+			.ops = &clk_alpha_pll_fixed_fabia_ops,
 		},
 	},
 };
@@ -226,6 +226,7 @@ static const struct clk_div_table post_div_table_fabia_even[] = {
 
 static struct clk_alpha_pll_postdiv gpll0_out_even = {
 	.offset = 0x0,
+	.regs = clk_alpha_pll_regs[CLK_ALPHA_PLL_TYPE_FABIA],
 	.post_div_shift = 8,
 	.post_div_table = post_div_table_fabia_even,
 	.num_post_div = ARRAY_SIZE(post_div_table_fabia_even),
@@ -234,7 +235,7 @@ static struct clk_alpha_pll_postdiv gpll0_out_even = {
 		.name = "gpll0_out_even",
 		.parent_names = (const char *[]){ "gpll0" },
 		.num_parents = 1,
-		.ops = &clk_generic_pll_postdiv_ops,
+		.ops = &clk_alpha_pll_postdiv_fabia_ops,
 	},
 };
 
@@ -253,7 +254,7 @@ static struct clk_alpha_pll gpll6 = {
 	.offset = 0x13000,
 	.vco_table = fabia_vco,
 	.num_vco = ARRAY_SIZE(fabia_vco),
-	.type = FABIA_PLL,
+	.regs = clk_alpha_pll_regs[CLK_ALPHA_PLL_TYPE_FABIA],
 	.clkr = {
 		.enable_reg = 0x52000,
 		.enable_mask = BIT(6),
@@ -261,7 +262,7 @@ static struct clk_alpha_pll gpll6 = {
 			.name = "gpll6",
 			.parent_names = (const char *[]){ "bi_tcxo" },
 			.num_parents = 1,
-			.ops = &clk_fabia_fixed_pll_ops,
+			.ops = &clk_alpha_pll_fixed_fabia_ops,
 		},
 	},
 };
@@ -270,7 +271,7 @@ static struct clk_alpha_pll gpll7 = {
 	.offset = 0x27000,
 	.vco_table = fabia_vco,
 	.num_vco = ARRAY_SIZE(fabia_vco),
-	.type = FABIA_PLL,
+	.regs = clk_alpha_pll_regs[CLK_ALPHA_PLL_TYPE_FABIA],
 	.clkr = {
 		.enable_reg = 0x52000,
 		.enable_mask = BIT(7),
@@ -278,7 +279,7 @@ static struct clk_alpha_pll gpll7 = {
 			.name = "gpll7",
 			.parent_names = (const char *[]){ "bi_tcxo" },
 			.num_parents = 1,
-			.ops = &clk_fabia_fixed_pll_ops,
+			.ops = &clk_alpha_pll_fixed_fabia_ops,
 		},
 	},
 };
@@ -299,6 +300,8 @@ static struct clk_rcg2 gcc_cpuss_ahb_clk_src = {
 		.parent_names = gcc_parent_names_0_ao,
 		.num_parents = 4,
 		.ops = &clk_rcg2_ops,
+	},
+	.clkr.vdd_data = {
 		.vdd_class = &vdd_cx_ao,
 		.num_rate_max = VDD_NUM,
 		.rate_max = (unsigned long[VDD_NUM]) {
@@ -322,6 +325,8 @@ static struct clk_rcg2 gcc_cpuss_rbcpr_clk_src = {
 		.parent_names = gcc_parent_names_2_ao,
 		.num_parents = 3,
 		.ops = &clk_rcg2_ops,
+	},
+	.clkr.vdd_data = {
 		.vdd_class = &vdd_cx_ao,
 		.num_rate_max = VDD_NUM,
 		.rate_max = (unsigned long[VDD_NUM]) {
@@ -350,6 +355,8 @@ static struct clk_rcg2 gcc_gp1_clk_src = {
 		.parent_names = gcc_parent_names_1,
 		.num_parents = 5,
 		.ops = &clk_rcg2_ops,
+	},
+	.clkr.vdd_data = {
 		.vdd_class = &vdd_cx,
 		.num_rate_max = VDD_NUM,
 		.rate_max = (unsigned long[VDD_NUM]) {
@@ -370,6 +377,8 @@ static struct clk_rcg2 gcc_gp2_clk_src = {
 		.parent_names = gcc_parent_names_1,
 		.num_parents = 5,
 		.ops = &clk_rcg2_ops,
+	},
+	.clkr.vdd_data = {
 		.vdd_class = &vdd_cx,
 		.num_rate_max = VDD_NUM,
 		.rate_max = (unsigned long[VDD_NUM]) {
@@ -390,6 +399,8 @@ static struct clk_rcg2 gcc_gp3_clk_src = {
 		.parent_names = gcc_parent_names_1,
 		.num_parents = 5,
 		.ops = &clk_rcg2_ops,
+	},
+	.clkr.vdd_data = {
 		.vdd_class = &vdd_cx,
 		.num_rate_max = VDD_NUM,
 		.rate_max = (unsigned long[VDD_NUM]) {
@@ -416,6 +427,8 @@ static struct clk_rcg2 gcc_pcie_0_aux_clk_src = {
 		.parent_names = gcc_parent_names_3,
 		.num_parents = 3,
 		.ops = &clk_rcg2_ops,
+	},
+	.clkr.vdd_data = {
 		.vdd_class = &vdd_cx,
 		.num_rate_max = VDD_NUM,
 		.rate_max = (unsigned long[VDD_NUM]) {
@@ -441,6 +454,8 @@ static struct clk_rcg2 gcc_pcie_phy_refgen_clk_src = {
 		.parent_names = gcc_parent_names_0,
 		.num_parents = 4,
 		.ops = &clk_rcg2_ops,
+	},
+	.clkr.vdd_data = {
 		.vdd_class = &vdd_cx,
 		.num_rate_max = VDD_NUM,
 		.rate_max = (unsigned long[VDD_NUM]) {
@@ -466,6 +481,8 @@ static struct clk_rcg2 gcc_pdm2_clk_src = {
 		.parent_names = gcc_parent_names_0,
 		.num_parents = 4,
 		.ops = &clk_rcg2_ops,
+	},
+	.clkr.vdd_data = {
 		.vdd_class = &vdd_cx,
 		.num_rate_max = VDD_NUM,
 		.rate_max = (unsigned long[VDD_NUM]) {
@@ -504,6 +521,8 @@ static struct clk_rcg2 gcc_qupv3_wrap0_s0_clk_src = {
 		.parent_names = gcc_parent_names_0,
 		.num_parents = 4,
 		.ops = &clk_rcg2_ops,
+	},
+	.clkr.vdd_data = {
 		.vdd_class = &vdd_cx,
 		.num_rate_max = VDD_NUM,
 		.rate_max = (unsigned long[VDD_NUM]) {
@@ -524,6 +543,8 @@ static struct clk_rcg2 gcc_qupv3_wrap0_s1_clk_src = {
 		.parent_names = gcc_parent_names_0,
 		.num_parents = 4,
 		.ops = &clk_rcg2_ops,
+	},
+	.clkr.vdd_data = {
 		.vdd_class = &vdd_cx,
 		.num_rate_max = VDD_NUM,
 		.rate_max = (unsigned long[VDD_NUM]) {
@@ -544,6 +565,8 @@ static struct clk_rcg2 gcc_qupv3_wrap0_s2_clk_src = {
 		.parent_names = gcc_parent_names_0,
 		.num_parents = 4,
 		.ops = &clk_rcg2_ops,
+	},
+	.clkr.vdd_data = {
 		.vdd_class = &vdd_cx,
 		.num_rate_max = VDD_NUM,
 		.rate_max = (unsigned long[VDD_NUM]) {
@@ -564,6 +587,8 @@ static struct clk_rcg2 gcc_qupv3_wrap0_s3_clk_src = {
 		.parent_names = gcc_parent_names_0,
 		.num_parents = 4,
 		.ops = &clk_rcg2_ops,
+	},
+	.clkr.vdd_data = {
 		.vdd_class = &vdd_cx,
 		.num_rate_max = VDD_NUM,
 		.rate_max = (unsigned long[VDD_NUM]) {
@@ -584,6 +609,8 @@ static struct clk_rcg2 gcc_qupv3_wrap0_s4_clk_src = {
 		.parent_names = gcc_parent_names_0,
 		.num_parents = 4,
 		.ops = &clk_rcg2_ops,
+	},
+	.clkr.vdd_data = {
 		.vdd_class = &vdd_cx,
 		.num_rate_max = VDD_NUM,
 		.rate_max = (unsigned long[VDD_NUM]) {
@@ -604,6 +631,8 @@ static struct clk_rcg2 gcc_qupv3_wrap0_s5_clk_src = {
 		.parent_names = gcc_parent_names_0,
 		.num_parents = 4,
 		.ops = &clk_rcg2_ops,
+	},
+	.clkr.vdd_data = {
 		.vdd_class = &vdd_cx,
 		.num_rate_max = VDD_NUM,
 		.rate_max = (unsigned long[VDD_NUM]) {
@@ -625,6 +654,8 @@ static struct clk_rcg2 gcc_qupv3_wrap0_s6_clk_src = {
 		.num_parents = 4,
 		.flags = CLK_SET_RATE_PARENT,
 		.ops = &clk_rcg2_ops,
+	},
+	.clkr.vdd_data = {
 		.vdd_class = &vdd_cx,
 		.num_rate_max = VDD_NUM,
 		.rate_max = (unsigned long[VDD_NUM]) {
@@ -646,6 +677,8 @@ static struct clk_rcg2 gcc_qupv3_wrap0_s7_clk_src = {
 		.num_parents = 4,
 		.flags = CLK_SET_RATE_PARENT,
 		.ops = &clk_rcg2_ops,
+	},
+	.clkr.vdd_data = {
 		.vdd_class = &vdd_cx,
 		.num_rate_max = VDD_NUM,
 		.rate_max = (unsigned long[VDD_NUM]) {
@@ -666,6 +699,8 @@ static struct clk_rcg2 gcc_qupv3_wrap1_s0_clk_src = {
 		.parent_names = gcc_parent_names_0,
 		.num_parents = 4,
 		.ops = &clk_rcg2_ops,
+	},
+	.clkr.vdd_data = {
 		.vdd_class = &vdd_cx,
 		.num_rate_max = VDD_NUM,
 		.rate_max = (unsigned long[VDD_NUM]) {
@@ -686,6 +721,8 @@ static struct clk_rcg2 gcc_qupv3_wrap1_s1_clk_src = {
 		.parent_names = gcc_parent_names_0,
 		.num_parents = 4,
 		.ops = &clk_rcg2_ops,
+	},
+	.clkr.vdd_data = {
 		.vdd_class = &vdd_cx,
 		.num_rate_max = VDD_NUM,
 		.rate_max = (unsigned long[VDD_NUM]) {
@@ -706,6 +743,8 @@ static struct clk_rcg2 gcc_qupv3_wrap1_s2_clk_src = {
 		.parent_names = gcc_parent_names_0,
 		.num_parents = 4,
 		.ops = &clk_rcg2_ops,
+	},
+	.clkr.vdd_data = {
 		.vdd_class = &vdd_cx,
 		.num_rate_max = VDD_NUM,
 		.rate_max = (unsigned long[VDD_NUM]) {
@@ -726,6 +765,8 @@ static struct clk_rcg2 gcc_qupv3_wrap1_s3_clk_src = {
 		.parent_names = gcc_parent_names_0,
 		.num_parents = 4,
 		.ops = &clk_rcg2_ops,
+	},
+	.clkr.vdd_data = {
 		.vdd_class = &vdd_cx,
 		.num_rate_max = VDD_NUM,
 		.rate_max = (unsigned long[VDD_NUM]) {
@@ -746,6 +787,8 @@ static struct clk_rcg2 gcc_qupv3_wrap1_s4_clk_src = {
 		.parent_names = gcc_parent_names_0,
 		.num_parents = 4,
 		.ops = &clk_rcg2_ops,
+	},
+	.clkr.vdd_data = {
 		.vdd_class = &vdd_cx,
 		.num_rate_max = VDD_NUM,
 		.rate_max = (unsigned long[VDD_NUM]) {
@@ -766,6 +809,8 @@ static struct clk_rcg2 gcc_qupv3_wrap1_s5_clk_src = {
 		.parent_names = gcc_parent_names_0,
 		.num_parents = 4,
 		.ops = &clk_rcg2_ops,
+	},
+	.clkr.vdd_data = {
 		.vdd_class = &vdd_cx,
 		.num_rate_max = VDD_NUM,
 		.rate_max = (unsigned long[VDD_NUM]) {
@@ -786,6 +831,8 @@ static struct clk_rcg2 gcc_qupv3_wrap1_s6_clk_src = {
 		.parent_names = gcc_parent_names_0,
 		.num_parents = 4,
 		.ops = &clk_rcg2_ops,
+	},
+	.clkr.vdd_data = {
 		.vdd_class = &vdd_cx,
 		.num_rate_max = VDD_NUM,
 		.rate_max = (unsigned long[VDD_NUM]) {
@@ -806,6 +853,8 @@ static struct clk_rcg2 gcc_qupv3_wrap1_s7_clk_src = {
 		.parent_names = gcc_parent_names_0,
 		.num_parents = 4,
 		.ops = &clk_rcg2_ops,
+	},
+	.clkr.vdd_data = {
 		.vdd_class = &vdd_cx,
 		.num_rate_max = VDD_NUM,
 		.rate_max = (unsigned long[VDD_NUM]) {
@@ -840,6 +889,8 @@ static struct clk_rcg2 gcc_sdcc1_apps_clk_src = {
 		.parent_names = gcc_parent_names_5,
 		.num_parents = 5,
 		.ops = &clk_rcg2_ops,
+	},
+	.clkr.vdd_data = {
 		.vdd_class = &vdd_cx,
 		.num_rate_max = VDD_NUM,
 		.rate_max = (unsigned long[VDD_NUM]) {
@@ -868,6 +919,8 @@ static struct clk_rcg2 gcc_sdcc1_ice_core_clk_src = {
 		.parent_names = gcc_parent_names_0,
 		.num_parents = 4,
 		.ops = &clk_rcg2_ops,
+	},
+	.clkr.vdd_data = {
 		.vdd_class = &vdd_cx,
 		.num_rate_max = VDD_NUM,
 		.rate_max = (unsigned long[VDD_NUM]) {
@@ -900,6 +953,8 @@ static struct clk_rcg2 gcc_sdcc2_apps_clk_src = {
 		.parent_names = gcc_parent_names_6,
 		.num_parents = 6,
 		.ops = &clk_rcg2_ops,
+	},
+	.clkr.vdd_data = {
 		.vdd_class = &vdd_cx,
 		.num_rate_max = VDD_NUM,
 		.rate_max = (unsigned long[VDD_NUM]) {
@@ -932,6 +987,8 @@ static struct clk_rcg2 gcc_sdcc4_apps_clk_src = {
 		.parent_names = gcc_parent_names_0,
 		.num_parents = 4,
 		.ops = &clk_rcg2_ops,
+	},
+	.clkr.vdd_data = {
 		.vdd_class = &vdd_cx,
 		.num_rate_max = VDD_NUM,
 		.rate_max = (unsigned long[VDD_NUM]) {
@@ -957,6 +1014,8 @@ static struct clk_rcg2 gcc_tsif_ref_clk_src = {
 		.parent_names = gcc_parent_names_7,
 		.num_parents = 5,
 		.ops = &clk_rcg2_ops,
+	},
+	.clkr.vdd_data = {
 		.vdd_class = &vdd_cx,
 		.num_rate_max = VDD_NUM,
 		.rate_max = (unsigned long[VDD_NUM]) {
@@ -985,6 +1044,8 @@ static struct clk_rcg2 gcc_ufs_phy_axi_clk_src = {
 		.parent_names = gcc_parent_names_0,
 		.num_parents = 4,
 		.ops = &clk_rcg2_ops,
+	},
+	.clkr.vdd_data = {
 		.vdd_class = &vdd_cx,
 		.num_rate_max = VDD_NUM,
 		.rate_max = (unsigned long[VDD_NUM]) {
@@ -1015,6 +1076,8 @@ static struct clk_rcg2 gcc_ufs_phy_ice_core_clk_src = {
 		.parent_names = gcc_parent_names_0,
 		.num_parents = 4,
 		.ops = &clk_rcg2_ops,
+	},
+	.clkr.vdd_data = {
 		.vdd_class = &vdd_cx,
 		.num_rate_max = VDD_NUM,
 		.rate_max = (unsigned long[VDD_NUM]) {
@@ -1036,6 +1099,8 @@ static struct clk_rcg2 gcc_ufs_phy_phy_aux_clk_src = {
 		.parent_names = gcc_parent_names_4,
 		.num_parents = 2,
 		.ops = &clk_rcg2_ops,
+	},
+	.clkr.vdd_data = {
 		.vdd_class = &vdd_cx,
 		.num_rate_max = VDD_NUM,
 		.rate_max = (unsigned long[VDD_NUM]) {
@@ -1062,6 +1127,8 @@ static struct clk_rcg2 gcc_ufs_phy_unipro_core_clk_src = {
 		.parent_names = gcc_parent_names_0,
 		.num_parents = 4,
 		.ops = &clk_rcg2_ops,
+	},
+	.clkr.vdd_data = {
 		.vdd_class = &vdd_cx,
 		.num_rate_max = VDD_NUM,
 		.rate_max = (unsigned long[VDD_NUM]) {
@@ -1091,6 +1158,8 @@ static struct clk_rcg2 gcc_usb30_prim_master_clk_src = {
 		.parent_names = gcc_parent_names_0,
 		.num_parents = 4,
 		.ops = &clk_rcg2_ops,
+	},
+	.clkr.vdd_data = {
 		.vdd_class = &vdd_cx,
 		.num_rate_max = VDD_NUM,
 		.rate_max = (unsigned long[VDD_NUM]) {
@@ -1121,6 +1190,8 @@ static struct clk_rcg2 gcc_usb30_prim_mock_utmi_clk_src = {
 		.parent_names = gcc_parent_names_0,
 		.num_parents = 4,
 		.ops = &clk_rcg2_ops,
+	},
+	.clkr.vdd_data = {
 		.vdd_class = &vdd_cx,
 		.num_rate_max = VDD_NUM,
 		.rate_max = (unsigned long[VDD_NUM]) {
@@ -1145,6 +1216,8 @@ static struct clk_rcg2 gcc_usb3_prim_phy_aux_clk_src = {
 		.parent_names = gcc_parent_names_3,
 		.num_parents = 3,
 		.ops = &clk_rcg2_ops,
+	},
+	.clkr.vdd_data = {
 		.vdd_class = &vdd_cx,
 		.num_rate_max = VDD_NUM,
 		.rate_max = (unsigned long[VDD_NUM]) {
@@ -1163,6 +1236,8 @@ static struct clk_rcg2 gcc_vs_ctrl_clk_src = {
 		.parent_names = gcc_parent_names_2,
 		.num_parents = 3,
 		.ops = &clk_rcg2_ops,
+	},
+	.clkr.vdd_data = {
 		.vdd_class = &vdd_cx,
 		.num_rate_max = VDD_NUM,
 		.rate_max = (unsigned long[VDD_NUM]) {
@@ -1188,6 +1263,8 @@ static struct clk_rcg2 gcc_vsensor_clk_src = {
 		.parent_names = gcc_parent_names_8,
 		.num_parents = 4,
 		.ops = &clk_rcg2_ops,
+	},
+	.clkr.vdd_data = {
 		.vdd_class = &vdd_cx,
 		.num_rate_max = VDD_NUM,
 		.rate_max = (unsigned long[VDD_NUM]) {
@@ -3234,28 +3311,23 @@ static const struct qcom_reset_map gcc_sdmmagpie_resets[] = {
 	[GCC_VIDEO_AXI_CLK_BCR] = { 0xb01c, 2 },
 };
 
-static struct clk_dfs gcc_dfs_clocks[] = {
-	{ &gcc_qupv3_wrap0_s0_clk_src, DFS_ENABLE_RCG },
-	{ &gcc_qupv3_wrap0_s1_clk_src, DFS_ENABLE_RCG },
-	{ &gcc_qupv3_wrap0_s2_clk_src, DFS_ENABLE_RCG },
-	{ &gcc_qupv3_wrap0_s3_clk_src, DFS_ENABLE_RCG },
-	{ &gcc_qupv3_wrap0_s4_clk_src, DFS_ENABLE_RCG },
-	{ &gcc_qupv3_wrap0_s5_clk_src, DFS_ENABLE_RCG },
-	{ &gcc_qupv3_wrap0_s6_clk_src, DFS_ENABLE_RCG },
-	{ &gcc_qupv3_wrap0_s7_clk_src, DFS_ENABLE_RCG },
-	{ &gcc_qupv3_wrap1_s0_clk_src, DFS_ENABLE_RCG },
-	{ &gcc_qupv3_wrap1_s1_clk_src, DFS_ENABLE_RCG },
-	{ &gcc_qupv3_wrap1_s2_clk_src, DFS_ENABLE_RCG },
-	{ &gcc_qupv3_wrap1_s3_clk_src, DFS_ENABLE_RCG },
-	{ &gcc_qupv3_wrap1_s4_clk_src, DFS_ENABLE_RCG },
-	{ &gcc_qupv3_wrap1_s5_clk_src, DFS_ENABLE_RCG },
-	{ &gcc_qupv3_wrap1_s6_clk_src, DFS_ENABLE_RCG },
-	{ &gcc_qupv3_wrap1_s7_clk_src, DFS_ENABLE_RCG },
-};
-
-static const struct qcom_cc_dfs_desc gcc_sdmmagpie_dfs_desc = {
-	.clks = gcc_dfs_clocks,
-	.num_clks = ARRAY_SIZE(gcc_dfs_clocks),
+static struct clk_rcg_dfs_data gcc_dfs_clocks[] = {
+	{ .rcg = &gcc_qupv3_wrap0_s0_clk_src },
+	{ .rcg = &gcc_qupv3_wrap0_s1_clk_src },
+	{ .rcg = &gcc_qupv3_wrap0_s2_clk_src },
+	{ .rcg = &gcc_qupv3_wrap0_s3_clk_src },
+	{ .rcg = &gcc_qupv3_wrap0_s4_clk_src },
+	{ .rcg = &gcc_qupv3_wrap0_s5_clk_src },
+	{ .rcg = &gcc_qupv3_wrap0_s6_clk_src },
+	{ .rcg = &gcc_qupv3_wrap0_s7_clk_src },
+	{ .rcg = &gcc_qupv3_wrap1_s0_clk_src },
+	{ .rcg = &gcc_qupv3_wrap1_s1_clk_src },
+	{ .rcg = &gcc_qupv3_wrap1_s2_clk_src },
+	{ .rcg = &gcc_qupv3_wrap1_s3_clk_src },
+	{ .rcg = &gcc_qupv3_wrap1_s4_clk_src },
+	{ .rcg = &gcc_qupv3_wrap1_s5_clk_src },
+	{ .rcg = &gcc_qupv3_wrap1_s6_clk_src },
+	{ .rcg = &gcc_qupv3_wrap1_s7_clk_src },
 };
 
 static const struct regmap_config gcc_sdmmagpie_regmap_config = {
@@ -3268,8 +3340,8 @@ static const struct regmap_config gcc_sdmmagpie_regmap_config = {
 
 static const struct qcom_cc_desc gcc_sdmmagpie_desc = {
 	.config = &gcc_sdmmagpie_regmap_config,
-	.hwclks = gcc_sdmmagpie_hws,
-	.num_hwclks = ARRAY_SIZE(gcc_sdmmagpie_hws),
+	.clk_hws = gcc_sdmmagpie_hws,
+	.num_clk_hws = ARRAY_SIZE(gcc_sdmmagpie_hws),
 	.clks = gcc_sdmmagpie_clocks,
 	.num_clks = ARRAY_SIZE(gcc_sdmmagpie_clocks),
 	.resets = gcc_sdmmagpie_resets,
@@ -3285,7 +3357,7 @@ MODULE_DEVICE_TABLE(of, gcc_sdmmagpie_match_table);
 static int gcc_sdmmagpie_probe(struct platform_device *pdev)
 {
 	struct regmap *regmap;
-	int ret;
+	int i, ret;
 
 	vdd_cx.regulator[0] = devm_regulator_get(&pdev->dev, "vdd_cx");
 	if (IS_ERR(vdd_cx.regulator[0])) {
@@ -3317,16 +3389,23 @@ static int gcc_sdmmagpie_probe(struct platform_device *pdev)
 	regmap_update_bits(regmap, GCC_NPU_MISC, 0x3, 0x3);
 	regmap_update_bits(regmap, GCC_GPU_MISC, 0x3, 0x3);
 
+	/* The RCG init data uses file-scope compound literals. */
+	for (i = 0; i < ARRAY_SIZE(gcc_dfs_clocks); i++)
+		gcc_dfs_clocks[i].init =
+			(struct clk_init_data *)gcc_dfs_clocks[i].rcg->clkr.hw.init;
+
+	ret = qcom_cc_register_rcg_dfs(regmap, gcc_dfs_clocks,
+				       ARRAY_SIZE(gcc_dfs_clocks));
+	if (ret) {
+		dev_err(&pdev->dev, "Failed to register with DFS!\n");
+		return ret;
+	}
+
 	ret = qcom_cc_really_probe(pdev, &gcc_sdmmagpie_desc, regmap);
 	if (ret) {
 		dev_err(&pdev->dev, "Failed to register GCC clocks\n");
 		return ret;
 	}
-
-	/* DFS clock registration */
-	ret = qcom_cc_register_rcg_dfs(pdev, &gcc_sdmmagpie_dfs_desc);
-	if (ret)
-		dev_err(&pdev->dev, "Failed to register with DFS!\n");
 
 	dev_info(&pdev->dev, "Registered GCC clocks\n");
 
