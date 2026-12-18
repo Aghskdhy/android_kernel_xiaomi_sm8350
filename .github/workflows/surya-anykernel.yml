@@ -101,10 +101,28 @@ jobs:
       - name: Package and validate AnyKernel3 ZIP
         run: |
           set -euo pipefail
-          BUILD_COMPILER='ziglang 0.14.1 bundled Clang via scripts/ci/zig-clang' \
-          BUILD_TOOLCHAIN='Ubuntu 24.04 AArch64 GNU cross tools (CROSS_COMPILE=aarch64-linux-gnu-)' \
-          BUILD_CONFIGURATION='surya_defconfig + vendor/debugfs.config; olddefconfig-verified' \
-            scripts/build-anykernel3.sh out/surya out/AnyKernel3-surya.zip
+          package_log="$RUNNER_TEMP/surya-package-validation.log"
+          if ! BUILD_COMPILER='ziglang 0.14.1 bundled Clang via scripts/ci/zig-clang' \
+            BUILD_TOOLCHAIN='Ubuntu 24.04 AArch64 GNU cross tools (CROSS_COMPILE=aarch64-linux-gnu-)' \
+            BUILD_CONFIGURATION='surya_defconfig + vendor/debugfs.config; olddefconfig-verified' \
+              scripts/build-anykernel3.sh out/surya out/AnyKernel3-surya.zip \
+                >"$package_log" 2>&1; then
+            cat "$package_log"
+            package_detail=$(python3 - "$package_log" <<'PY'
+          from pathlib import Path
+          import sys
+
+          lines = Path(sys.argv[1]).read_text(errors="replace").strip().splitlines()
+          detail = " | ".join(lines[-8:]) or "builder failed without diagnostic output"
+          for value, escaped in (("%", "%25"), ("\r", "%0D"), ("\n", "%0A"), (":", "%3A"), (",", "%2C")):
+              detail = detail.replace(value, escaped)
+          print(detail[:1800])
+          PY
+            )
+            echo "::error title=AnyKernel3 package validation failed::$package_detail"
+            exit 1
+          fi
+          cat "$package_log"
           unzip -tq out/AnyKernel3-surya.zip
           (cd out && sha256sum -c AnyKernel3-surya.zip.sha256)
 

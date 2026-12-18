@@ -21,9 +21,10 @@ header-v2 boot image's embedded DTB; these latest safeguards are **not** in the
 previously assembled ZIP. DTBO is never flashed; the installer refuses to write
 `boot` unless the DTBO partition matches the audited LineageOS 22.2 2026-12-14
 image. Selector metadata matches, but the overlay has not been applied to the
-custom DTB on-device or fully runtime-validated. The old `Image.gz` also
-predates the SDE source patch and the new module-signature config change; a full
-image rebuild has not completed after those edits.
+custom DTB on-device or fully runtime-validated. The old `Image.gz` predates the
+SDE source patch and module-signature config change. A later Actions run compiled
+`Image.gz` and DTBs from the updated source, but package validation failed, so no
+fresh ZIP or checksum artifact was produced; this compile is not a boot test.
 
 - Previous staged kernel-only artifact (superseded; do not treat as a fix):
   `artifacts/AnyKernel3-surya-5.4.302-lineage-22.2.zip`
@@ -83,14 +84,13 @@ explicitly enables `CONFIG_TMPFS=y` and `CONFIG_TMPFS_POSIX_ACL=y`, matching
 the official Surya 4.14 defconfig's ACL setting. Kconfig also enables
 `CONFIG_TMPFS_XATTR=y` through the ACL dependency.
 
-The previously resolved `.config` confirmed built-in initrd,
-DM/DM-verity/DM-crypt/default key, ext4/F2FS, UFS host/platform/controller,
-Binder IPC, SELinux, and pstore/ramoops support. The earlier
-`Image.gz dtbs modules` build completed successfully and MODPOST processed 189
-modules. That output predates the latest SDE patch and the new change disabling
-forced module signatures; no rebuilt `.config` or `Image.gz` has verified those
-source changes yet. The earlier TMPFS fix closes a concrete early-userspace
-config gap but does **not** prove the kernel reaches Android init on hardware.
+The earlier `Image.gz dtbs modules` build completed successfully and MODPOST
+processed 189 modules, but that module output predates the latest SDE patch and
+the change disabling forced module signatures. A newer Actions run resolved the
+updated config and compiled `Image.gz` plus DTBs with those source changes; it
+did not rebuild modules and failed later during package validation. The earlier
+TMPFS fix closes a concrete early-userspace config gap but does **not** prove
+the kernel reaches Android init on hardware.
 
 ## Ramdisk, modules, and root audit
 
@@ -153,8 +153,9 @@ must not be described as a complete module/DTBO/ramdisk-matched ROM boot image.
   `vendor/debugfs.config`; `CONFIG_DEBUG_FS` and `CONFIG_PAGE_OWNER` resolve
   unset. Boot-critical built-ins include `BLK_DEV_INITRD`, `TMPFS` with POSIX
   ACL, DM-verity/crypt/default-key, ext4/F2FS, UFS, Binder IPC, SELinux, and
-  pstore/ramoops console support. The source defconfig now leaves forced module
-  signature enforcement off; this change has not yet been rebuilt.
+  pstore/ramoops console support. The Actions run confirmed those resolved
+  settings and compiled `Image.gz` plus DTBs with the updated SDE and module-
+  signature changes; it did not produce a package.
   The Surya config sets `MI_HARDWARE_ID=m` and `SND_SOC_QDSP6V2=m`; Kconfig
   selects `SND_COMPRESS_OFFLOAD=y`, and the non-target `WIL6210`/`MSM_11AD`
   modules are disabled.
@@ -163,20 +164,27 @@ must not be described as a complete module/DTBO/ramdisk-matched ROM boot image.
   at `5e030eafe024784a73cdf47e6936ac0dbfc763dc`. This is historical provenance,
   not the current Actions workflow toolchain.
 - Kernel release: `5.4.302+`.
-- The boot-config `make Image.gz dtbs modules` build completed successfully
+- The earlier local boot-config `make Image.gz dtbs modules` build completed
   with 189 `.ko` outputs; MODPOST reported no undefined symbols. Log:
   `out/surya-lineage22.2-5.4.302/build-image-dtbs-modules-boot-config.log`.
-  The original log records the SDE connector uninitialized-pointer warnings
-  and `thermal_core.c` sysfs `snprintf` warnings. The SDE path was reviewed and
-  patched in source; `sde_connector.o` compiles with
-  `-Werror=sometimes-uninitialized`, but the full kernel image has not been
-  rebuilt after that patch. The thermal warnings remain outside this boot
-  triage.
+  Its SDE connector and `thermal_core.c` warnings are historical; the SDE
+  source was subsequently patched and the object compiled with
+  `-Werror=sometimes-uninitialized`. The thermal warnings remain outside this
+  boot triage. This old build's module outputs are not the ones from the later
+  Actions build.
+- Actions run `50330849816` for commit `dab3a9767dda38b5058ce75bd5c74ce4b05a2425`
+  completed dependency installation, config resolution, and `Image.gz dtbs`
+  compilation with Zig 0.14.1 bundled Clang plus Ubuntu 24.04 AArch64 GNU cross
+  tools. It did not build modules. Its AnyKernel package-validation step failed
+  and no ZIP or checksum artifact was uploaded. The exact step output could not
+  be retrieved; the reason is unconfirmed. The builder now parses DTB ID cells
+  numerically instead of relying on the decompiler's exact zero formatting,
+  and the workflow annotates package-builder failure details for the next run.
 - `olddefconfig` warns that `IOMMU_DEBUGFS` is selected while the official
   `vendor/debugfs.config` leaves `DEBUG_FS=n`; this did not stop the build.
-- `Image.gz` SHA-256:
+- Earlier local `Image.gz` SHA-256 (not the Actions build):
   `0f1ff97c142151502cdcf29c19195dad7b3f80a94eca68861e8460a3aa0c7a46`
-- `sdmmagpie-surya.dtb` SHA-256 (included as `dtb` in the new candidate):
+- Earlier local `sdmmagpie-surya.dtb` SHA-256 (not the Actions build):
   `70cdedbc96c5f0b83e4bcf95209db4bde87a537118d800aa6e212c2e435cb3cd`
 - The builder checks `gzip -t`, the DTB FDT header/Surya identifiers, the
   ramoops node/region, pstore kernel settings, archive integrity, and the
@@ -185,10 +193,11 @@ must not be described as a complete module/DTBO/ramdisk-matched ROM boot image.
   repacking. It rejects any DTBO or `.ko` payload.
 - The GitHub build workflow now merges the official `vendor/debugfs.config`,
   checks the resolved module-signature settings, installs AArch64 GNU cross
-  tools, and packages to the artifact path it actually uploads. It records the
-  Zig bundled-Clang toolchain in `package-info.txt` instead of mislabeling it as
-  the historical LineageOS Clang build. Shell syntax checks passed, but no
-  build was run from this uncommitted workspace state.
+  tools, and packages to the artifact path it uploads. It records the Zig
+  bundled-Clang toolchain in `package-info.txt` instead of mislabeling it as
+  the historical LineageOS Clang build. YAML, shell-block, merge-fragment, and
+  synthetic archive/checksum tests pass. A corrected Actions rerun is pending;
+  there is still no fresh candidate ZIP.
 - The user reports a logo-to-reboot loop on a 5.4.302 Surya test and five
   repeated loops. Termux showed root access, pstore mounted read-write but
   empty, and no `ramoops`/`pstore` matches in current `dmesg`. The exact ZIP hash

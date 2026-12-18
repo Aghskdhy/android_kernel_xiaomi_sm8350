@@ -111,14 +111,20 @@ result = subprocess.run(
     check=True, capture_output=True, text=True,
 )
 dts = result.stdout
-required_root_properties = (
-    'model = "Xiaomi Redmi Note 10 Pro (Surya)";',
-    "qcom,msm-id = <0x16d 0x00>;",
-    "qcom,board-id = <0x00 0x00>;",
-)
-for prop in required_root_properties:
-    if prop not in dts:
-        raise SystemExit(f"DTB root does not contain audited Surya selector {prop!r}")
+if 'model = "Xiaomi Redmi Note 10 Pro (Surya)";' not in dts:
+    raise SystemExit("DTB root does not contain the audited Surya model")
+
+def property_cells(scope, name):
+    match = re.search(rf"\b{re.escape(name)}\s*=\s*<([^>]*)>\s*;", scope)
+    if not match:
+        raise SystemExit(f"DTB is missing expected cell property {name}")
+    return [int(token, 0) for token in re.findall(r"0x[0-9a-fA-F]+|[0-9]+", match.group(1))]
+
+for name, expected in (("qcom,msm-id", [0x16d, 0]), ("qcom,board-id", [0, 0])):
+    actual = property_cells(dts, name)
+    if actual != expected:
+        raise SystemExit(f"Unexpected Surya DTB {name}: {actual!r}, expected {expected!r}")
+
 root_compatible = re.search(r'^\s*compatible\s*=\s*([^;]+);', dts, re.M)
 root_compatible_values = (
     set(re.findall(r'"([^"]*)"', root_compatible.group(1))) if root_compatible else set()
@@ -133,12 +139,6 @@ ramoops = ramoops_match.group(1)
 if not re.search(r'\bcompatible\s*=\s*"ramoops"\s*;', ramoops):
     raise SystemExit("Surya ramoops node has an unexpected compatible property")
 
-def property_cells(name):
-    match = re.search(rf"\b{re.escape(name)}\s*=\s*<([^>]*)>\s*;", ramoops)
-    if not match:
-        raise SystemExit(f"Surya ramoops node is missing {name}")
-    return [int(token, 0) for token in re.findall(r"0x[0-9a-fA-F]+|[0-9]+", match.group(1))]
-
 expected_cells = {
     "reg": [0, 0x9d800000, 0, 0x400000],
     "record-size": [0x80000],
@@ -147,7 +147,7 @@ expected_cells = {
     "ftrace-size": [0x80000],
 }
 for name, expected in expected_cells.items():
-    actual = property_cells(name)
+    actual = property_cells(ramoops, name)
     if actual != expected:
         raise SystemExit(f"Unexpected Surya ramoops {name}: {actual!r}, expected {expected!r}")
 PY
