@@ -1,5 +1,7 @@
 # Surya LineageOS 22.2 diagnostic kernel — WITHDRAWN
 
+> Historical note only: the active target is the in-tree Surya 5.4.302 kernel. This document records a mistaken 4.14.356 build attempt and its withdrawal.
+>
 > **Do not flash this diagnostic build.** A device test was reported not to boot on Surya; the device has since been restored. The cause is not known, and no replacement has been validated. The successful compile, gzip check, and ZIP integrity check did **not** establish boot compatibility.
 
 This is the postmortem and reproducible build record for the official LineageOS 22.2 Surya kernel (`LineageOS/android_kernel_xiaomi_surya`, branch `lineage-22.2`), separate from this repository's local 5.4 kernel. The failed ZIP was removed from the current branch; its original contents remain in Git history at commit `6995dfa62` for forensic comparison only.

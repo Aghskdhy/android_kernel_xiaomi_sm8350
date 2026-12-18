@@ -49,21 +49,23 @@ included in the flashable zip.
 
 ## Kernel logging and diagnostics
 
-The Surya config enables timestamped/caller-tagged printk output, a 256 KiB
-base kernel log buffer plus the configured per-CPU contribution, dynamic
-debug, function tracing, and pstore/ramoops. The DT bootargs include
-`dyndbg=+p`, which turns on built-in `pr_debug()` and
-`dev_dbg()` callsites at boot; this is intentionally very verbose and can
-increase CPU use and quickly overwrite the in-memory logs. Remove that argument
-from `arch/arm64/boot/dts/vendor/qcom/sdmmagpie.dtsi` and rebuild if quieter
-normal use is preferred. Android `logcat` is userspace logging and is separate
-from these kernel logs.
+The Surya config keeps timestamped/caller-tagged printk output, a 256 KiB base
+kernel log buffer plus the configured per-CPU contribution, dynamic debug,
+function tracing, and pstore/ramoops. Dynamic-debug callsites are compiled in
+but **are not enabled globally at boot**. The default console/message log
+levels are retained; this avoids turning every `pr_debug()` and `dev_dbg()` into
+boot-time output. Android `logcat` is userspace logging and is separate from
+these kernel logs.
 
-The 4 MiB ramoops reservation is split so it retains panic/oops records as well
-as the other buffers: 2 MiB for four 512 KiB dmesg records, 512 KiB for kernel
-console output, 1 MiB for pmsg, and 512 KiB for persistent ftrace. After a
-reboot, pstore records are normally available under `/sys/fs/pstore` if the
-Android userspace mounts/exports pstore.
+The 4 MiB ramoops reservation retains panic/oops records and the other buffers:
+2 MiB for four 512 KiB dmesg records, 512 KiB for kernel console output, 1 MiB
+for pmsg, and 512 KiB for persistent ftrace. After a reboot, pstore records
+are normally available under `/sys/fs/pstore` if Android userspace mounts or
+exports pstore. The revised config has compiled locally into `Image.gz` and
+the Surya DTB with LineageOS Clang r416183b 12.0.5, but it is **not**
+boot-tested. No new ZIP was created because compatibility of the 5.4 kernel
+with the installed LineageOS 22.2 boot/modules has not been validated. The
+older ZIP in `test-artifacts/` is not validated and must not be reused.
 
 Persistent function tracing is compiled in but remains off until requested,
 since recording every function call is highly intrusive. With root and debugfs
