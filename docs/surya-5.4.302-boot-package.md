@@ -22,10 +22,10 @@ previously assembled ZIP. DTBO is never flashed; the installer refuses to write
 `boot` unless the DTBO partition matches the audited LineageOS 22.2 2026-12-14
 image. Selector metadata matches, but the overlay has not been applied to the
 custom DTB on-device or fully runtime-validated. The old `Image.gz` predates the
-SDE source patch and module-signature config change. Actions run `50339240792`
-compiled `Image.gz` and DTBs from the updated source, passed package and checksum
-validation, and uploaded a fresh ZIP plus sidecar. This is a build artifact only,
-not a boot test; its device compatibility remains unproven.
+SDE source patch and module-signature config change. Latest Actions run
+`50343591741` compiled `Image.gz` and DTBs from the updated source, passed package
+and checksum validation, and uploaded a fresh ZIP plus sidecar. This is a build
+artifact only, not a boot test; its device compatibility remains unproven.
 
 - Previous staged kernel-only artifact (superseded; do not treat as a fix):
   `artifacts/AnyKernel3-surya-5.4.302-lineage-22.2.zip`
@@ -37,10 +37,14 @@ not a boot test; its device compatibility remains unproven.
   `43f974ea240e841f08439c68b16727e868ce04cb6cdee2d3a6fe28c4303186a3`
 - Local builder output target (no fresh ZIP is present at this path):
   `artifacts/AnyKernel3-surya-5.4.302-lineage-22.2-dtb-candidate.zip`
-- Fresh CI artifact: Actions run `50339240792`, artifact
-  `AnyKernel3-Surya-e8ac4edc8998e3492207369afd30cb834cb5873b`; it contains the
-  ZIP and SHA-256 sidecar. The artifact was uploaded successfully, but its
-  checksum and entry list have not yet been surfaced in the workspace.
+- Latest fresh CI artifact: [Actions run `50343591741`](https://github.com/Aghskdhy/android_kernel_xiaomi_sm8350/actions/runs/50343591741), artifact
+  `AnyKernel3-Surya-147d235b2cecbca127f95fc7dfee6e51cae5b5c0`. The CI summary
+  reports ZIP SHA-256
+  `e5cb4c3273fcd33313778de25602373b52a9e873d5858ad533540bf486cf2472`, kernel
+  image SHA-256 `3fd7427e30880d3538662ad2ec86c3ed745bbb0a98423c6ad48ed1e0d67d9644`,
+  and Surya DTB SHA-256
+  `70cdedbc96c5f0b83e4bcf95209db4bde87a537118d800aa6e212c2e435cb3cd`.
+  This is a CI build artifact, not a verified device boot.
 
 No successful device boot has been confirmed, and the exact ZIP used for the
 reported loop has not been tied to a checksum. The candidate is not a confirmed
@@ -185,14 +189,19 @@ must not be described as a complete module/DTBO/ramdisk-matched ROM boot image.
   instead of matching decompiled DTS text. This parser passed an offline package
   smoke test using the DTB from the older 5.4 test artifact; that artifact was
   not flashed or treated as a candidate.
-- Actions run `50339240792` for commit
-  `e8ac4edc8998e3492207369afd30cb834cb5873b` then completed the updated
-  `Image.gz dtbs` build, package validation, ZIP integrity check, and SHA-256
-  sidecar check; artifact upload succeeded. GitHub reported an artifact size of
-  19,488,384 bytes (ZIP plus sidecar in the uploaded artifact). The artifact
-  download redirected to storage unavailable from this sandbox, so its checksum
-  and member list are not yet available locally. The workflow is being extended
-  to emit those values as a check annotation and job summary on the next run.
+- Latest Actions run `50343591741` for commit
+  `147d235b2cecbca127f95fc7dfee6e51cae5b5c0` completed the kernel/DTB build,
+  package validation, integrity checks, checksum-sidecar check, summary, cache
+  save, and artifact upload. The CI summary reports ZIP SHA-256
+  `e5cb4c3273fcd33313778de25602373b52a9e873d5858ad533540bf486cf2472` and
+  `Image.gz` SHA-256 `3fd7427e30880d3538662ad2ec86c3ed745bbb0a98423c6ad48ed1e0d67d9644`.
+  Listed files: `Image.gz`, `dtb`, `anykernel.sh`, `package-info.txt`, the
+  AnyKernel updater/META-INF files, `LICENSE`, and bundled tools. The workflow
+  re-opened the ZIP, passed `testzip()`, checked required entries, rejected
+  `.ko`/`.dtbo`, and confirmed the sidecar hash. GitHub's uploaded-artifact size
+  was `19,488,217` bytes. Downloading the binary into this workspace still fails
+  at the sandbox's external artifact-storage redirect, but its hash and member
+  list are available in the run annotation.
 - `olddefconfig` warns that `IOMMU_DEBUGFS` is selected while the official
   `vendor/debugfs.config` leaves `DEBUG_FS=n`; this did not stop the build.
 - Earlier local `Image.gz` SHA-256 (not the Actions build):
@@ -209,9 +218,9 @@ must not be described as a complete module/DTBO/ramdisk-matched ROM boot image.
   tools, and packages to the artifact path it uploads. It records the Zig
   bundled-Clang toolchain in `package-info.txt` instead of mislabeling it as
   the historical LineageOS Clang build. YAML, shell-block, merge-fragment, and
-  synthetic archive/checksum tests pass. A successful CI ZIP artifact now exists,
-  but the package has not been flashed or boot-tested; the next run will expose
-  its exact hash and member list in a check annotation for review.
+  synthetic archive/checksum tests pass. The latest successful CI run exposed
+  the archive hash and file list in a check annotation. The package has not been
+  flashed or boot-tested; this remains an unverified boot candidate.
 - The user reports a logo-to-reboot loop on a 5.4.302 Surya test and five
   repeated loops. Termux showed root access, pstore mounted read-write but
   empty, and no `ramoops`/`pstore` matches in current `dmesg`. The exact ZIP hash
