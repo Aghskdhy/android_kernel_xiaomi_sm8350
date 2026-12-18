@@ -79,15 +79,16 @@ def decode_c_string(data: bytes) -> str:
     return safe_text(data.split(b"\0", 1)[0], 512).strip()
 
 
-def parse_boot_image(data: bytes) -> tuple[list[str], bytes | None]:
+def parse_boot_image(data: bytes) -> tuple[list[str], bytes | None, bytes | None]:
     report: list[str] = []
+    embedded_dtb: bytes | None = None
     if not data.startswith(b"ANDROID!"):
         raise ValueError("missing ANDROID! boot image magic")
 
     version = u32(data, 40)
     if version > 4:
         report.append(f"- Header version `{version}` is newer than this parser supports.")
-        return report, None
+        return report, None, None
 
     kernel_size = u32(data, 8)
     if version <= 2:
@@ -153,12 +154,22 @@ def parse_boot_image(data: bytes) -> tuple[list[str], bytes | None]:
             f"- Embedded DTB: `{dtb_size}` bytes; DTB load address `0x{dtb_addr:x}`; "
             f"calculated offset `{dtb_offset}`."
         )
+        if dtb_size and dtb_offset + dtb_size <= len(data):
+            embedded_dtb = data[dtb_offset:dtb_offset + dtb_size]
+            model, compatibles = fdt_root_properties(embedded_dtb)
+            compat_text = ", ".join(f"`{safe_text(v, 160)}`" for v in compatibles[:8]) or "not decoded"
+            model_text = f"; model `{safe_text(model, 160)}`" if model else ""
+            report.append(
+                f"  - SHA-256: `{sha256(embedded_dtb)}`{model_text}; compatible: {compat_text}."
+            )
+        elif dtb_size:
+            report.append("  - **Warning:** embedded DTB section extends beyond `boot.img`.")
     command_line = decode_c_string(cmdline)
     if command_line:
         report.append(f"- Boot command line: `{safe_text(command_line, 1000)}`.")
     else:
         report.append("- Boot command line: empty in the legacy header fields.")
-    return report, ramdisk
+    return report, ramdisk, embedded_dtb
 
 
 def decompress_ramdisk(data: bytes) -> tuple[bytes, str]:
@@ -495,7 +506,7 @@ def main() -> int:
     if boot_path.is_file():
         lines.append("## Android boot image")
         try:
-            boot_lines, ramdisk = parse_boot_image(boot_path.read_bytes())
+            boot_lines, ramdisk, _embedded_dtb = parse_boot_image(boot_path.read_bytes())
             lines.extend(boot_lines)
         except Exception as exc:
             lines.append(f"- **Could not parse boot header:** `{safe_text(str(exc))}`.")
