@@ -22,9 +22,10 @@ previously assembled ZIP. DTBO is never flashed; the installer refuses to write
 `boot` unless the DTBO partition matches the audited LineageOS 22.2 2026-12-14
 image. Selector metadata matches, but the overlay has not been applied to the
 custom DTB on-device or fully runtime-validated. The old `Image.gz` predates the
-SDE source patch and module-signature config change. A later Actions run compiled
-`Image.gz` and DTBs from the updated source, but package validation failed, so no
-fresh ZIP or checksum artifact was produced; this compile is not a boot test.
+SDE source patch and module-signature config change. Actions run `50339240792`
+compiled `Image.gz` and DTBs from the updated source, passed package and checksum
+validation, and uploaded a fresh ZIP plus sidecar. This is a build artifact only,
+not a boot test; its device compatibility remains unproven.
 
 - Previous staged kernel-only artifact (superseded; do not treat as a fix):
   `artifacts/AnyKernel3-surya-5.4.302-lineage-22.2.zip`
@@ -34,8 +35,12 @@ fresh ZIP or checksum artifact was produced; this compile is not a boot test.
   package): `out/surya-lineage22.2-5.4.302/AnyKernel3-surya-5.4.302-lineage-22.2-dtb-candidate.zip`
 - Previous candidate SHA-256:
   `43f974ea240e841f08439c68b16727e868ce04cb6cdee2d3a6fe28c4303186a3`
-- Current builder output target, **not yet rebuilt**:
+- Local builder output target (no fresh ZIP is present at this path):
   `artifacts/AnyKernel3-surya-5.4.302-lineage-22.2-dtb-candidate.zip`
+- Fresh CI artifact: Actions run `50339240792`, artifact
+  `AnyKernel3-Surya-e8ac4edc8998e3492207369afd30cb834cb5873b`; it contains the
+  ZIP and SHA-256 sidecar. The artifact was uploaded successfully, but its
+  checksum and entry list have not yet been surfaced in the workspace.
 
 No successful device boot has been confirmed, and the exact ZIP used for the
 reported loop has not been tied to a checksum. The candidate is not a confirmed
@@ -173,16 +178,21 @@ must not be described as a complete module/DTBO/ramdisk-matched ROM boot image.
   boot triage. This old build's module outputs are not the ones from the later
   Actions build.
 - Actions runs `50330849816` (`dab3a9767dda38b5058ce75bd5c74ce4b05a2425`) and
-  `50334007187` (`4e5e75d243ee74b2982755da5ed79b21c84b3181`) completed dependency
-  installation, config resolution, and `Image.gz dtbs` compilation with Zig
-  0.14.1 bundled Clang plus Ubuntu 24.04 AArch64 GNU cross tools. Neither built
-  modules. Both package-validation steps failed and no ZIP or checksum artifact
-  was uploaded. The second run's failure annotation said the DTB root compatible
-  check did not identify Surya/SDM Magpie; raw step logs were not retrievable.
-  The builder now parses FDT structure and root properties directly rather than
-  matching decompiled DTS text. This parser passed an offline package smoke test
-  using the DTB from the older 5.4 test artifact; that artifact was not flashed
-  or treated as a candidate. A corrected Actions rerun is pending.
+  `50334007187` (`4e5e75d243ee74b2982755da5ed79b21c84b3181`) compiled
+  `Image.gz dtbs`, but package validation failed. The second run's failure
+  annotation said the DTB root compatible check did not identify Surya/SDM
+  Magpie. The builder now parses FDT structure and root properties directly
+  instead of matching decompiled DTS text. This parser passed an offline package
+  smoke test using the DTB from the older 5.4 test artifact; that artifact was
+  not flashed or treated as a candidate.
+- Actions run `50339240792` for commit
+  `e8ac4edc8998e3492207369afd30cb834cb5873b` then completed the updated
+  `Image.gz dtbs` build, package validation, ZIP integrity check, and SHA-256
+  sidecar check; artifact upload succeeded. GitHub reported an artifact size of
+  19,488,384 bytes (ZIP plus sidecar in the uploaded artifact). The artifact
+  download redirected to storage unavailable from this sandbox, so its checksum
+  and member list are not yet available locally. The workflow is being extended
+  to emit those values as a check annotation and job summary on the next run.
 - `olddefconfig` warns that `IOMMU_DEBUGFS` is selected while the official
   `vendor/debugfs.config` leaves `DEBUG_FS=n`; this did not stop the build.
 - Earlier local `Image.gz` SHA-256 (not the Actions build):
@@ -199,8 +209,9 @@ must not be described as a complete module/DTBO/ramdisk-matched ROM boot image.
   tools, and packages to the artifact path it uploads. It records the Zig
   bundled-Clang toolchain in `package-info.txt` instead of mislabeling it as
   the historical LineageOS Clang build. YAML, shell-block, merge-fragment, and
-  synthetic archive/checksum tests pass. A corrected Actions rerun is pending;
-  there is still no fresh candidate ZIP.
+  synthetic archive/checksum tests pass. A successful CI ZIP artifact now exists,
+  but the package has not been flashed or boot-tested; the next run will expose
+  its exact hash and member list in a check annotation for review.
 - The user reports a logo-to-reboot loop on a 5.4.302 Surya test and five
   repeated loops. Termux showed root access, pstore mounted read-write but
   empty, and no `ramoops`/`pstore` matches in current `dmesg`. The exact ZIP hash

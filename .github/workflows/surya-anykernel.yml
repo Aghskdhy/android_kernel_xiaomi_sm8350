@@ -127,6 +127,51 @@ jobs:
           unzip -tq out/AnyKernel3-surya.zip
           (cd out && sha256sum -c AnyKernel3-surya.zip.sha256)
 
+      - name: Summarize verified AnyKernel3 artifact
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          import hashlib
+          import os
+          import zipfile
+
+          archive = Path('out/AnyKernel3-surya.zip')
+          checksum_file = Path(str(archive) + '.sha256')
+          entries = []
+          with zipfile.ZipFile(archive) as package:
+              entries = package.namelist()
+              if package.testzip() is not None:
+                  raise SystemExit('ZIP integrity check failed')
+              required = {'Image.gz', 'dtb', 'anykernel.sh', 'tools/ak3-core.sh', 'tools/magiskboot', 'package-info.txt'}
+              if not required.issubset(entries):
+                  raise SystemExit(f'Missing required ZIP entries: {sorted(required - set(entries))}')
+              forbidden = [name for name in entries if name.endswith(('.ko', '.dtbo'))]
+              if forbidden:
+                  raise SystemExit(f'Unreviewed module/DTBO payload in ZIP: {forbidden}')
+              info = package.read('package-info.txt').decode('utf-8', errors='replace')
+
+          sha256 = hashlib.sha256(archive.read_bytes()).hexdigest()
+          recorded = checksum_file.read_text().split()
+          if len(recorded) < 2 or recorded[0] != sha256:
+              raise SystemExit('ZIP SHA-256 sidecar does not match the archive')
+          metadata_prefixes = (
+              'Kernel release:', 'Kernel source base commit:', 'Kernel source tree status at packaging time:',
+              'Compiler:', 'Cross-toolchain:', 'Kernel config:', 'SHA-256 Image.gz:', 'SHA-256 packaged Surya DTB:',
+          )
+          metadata = [line for line in info.splitlines() if line.startswith(metadata_prefixes)]
+          files = [name for name in entries if not name.endswith('/')]
+          detail = f"sha256={sha256}; files={','.join(files)}; metadata={' | '.join(metadata)}"
+          for value, escaped in (('%', '%25'), ('\r', '%0D'), ('\n', '%0A'), (':', '%3A'), (',', '%2C')):
+              detail = detail.replace(value, escaped)
+          print(f'::notice title=Verified Surya AnyKernel3 artifact::{detail[:1800]}')
+          with open(os.environ['GITHUB_STEP_SUMMARY'], 'a', encoding='utf-8') as summary:
+              summary.write('## Verified Surya AnyKernel3 artifact\n\n')
+              summary.write(f'- SHA-256: `{sha256}`\n- Files: `{len(files)}`\n')
+              summary.write('\n```text\n' + '\n'.join(files) + '\n```\n\n')
+              summary.write('\n'.join(metadata) + '\n')
+          PY
+
       - name: Save kernel compiler cache
         if: ${{ !cancelled() && steps.kernel.outcome == 'success' }}
         uses: actions/cache/save@v4

@@ -105,10 +105,12 @@ dm-verity, ext4/F2FS, UFS, Binder IPC, and SELinux built in. This removes a
 known early-userspace gap; it is not a substitute for an actual boot test.
 
 The earlier aggregate `Image.gz dtbs modules` build passed MODPOST and produced
-189 unsigned `.ko` files in the kernel output. That output predates the latest
-SDE patch and the source change disabling forced module-signature enforcement;
-no rebuilt `Image.gz` includes those changes yet. An isolated `modules_install`
-audit signed temporary copies of all 189 using the build-generated certificate
+189 unsigned `.ko` files in the kernel output. Those module outputs predate the
+latest SDE patch and the source change disabling forced module-signature
+enforcement. A later Actions run compiled a fresh `Image.gz` and DTBs with those
+changes and assembled a ZIP, but did not rebuild modules or test the package on
+a device. An isolated `modules_install` audit signed temporary copies of all
+189 using the build-generated certificate
 (SHA-256 fingerprint
 `21:4E:B4:7D:08:FE:46:CE:7B:60:09:29:CB:70:DE:BD:6F:41:81:2D:CD:C4:DA:B7:55:CD:F5:E1:69:EF:EB:3E`).
 The earlier all-unsigned result was an audit false negative: the check expected
