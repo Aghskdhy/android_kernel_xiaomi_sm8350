@@ -1,0 +1,195 @@
+# Surya 5.4.302 boot-layout package audit
+
+## Status
+
+The user reports that a **5.4.302 Surya test reaches the logo and then reboots
+repeatedly**, five times. Termux later showed root via KernelSU
+(`context=u:r:ksu:s0`), with pstore mounted but empty and no
+`ramoops`/`pstore` lines in the current `dmesg`. This rules out a Termux
+permission/mount problem, but the local 5.4.302 source has no KernelSU
+integration; unless the image was separately patched, the Termux session was
+likely on a restored/other kernel, not the failed candidate. Its empty pstore
+therefore does not diagnose the failed boots. The root cause remains unknown.
+
+A concrete packaging mismatch was found: the port builds a Surya-specific
+`sdmmagpie-surya.dtb`, but the older staged AnyKernel ZIP carried only
+`Image.gz`. A DTB candidate was assembled with that `Image.gz` and the custom
+DTB, but it reuses the old kernel payload, is not confirmed as the ZIP used in
+the user's test, and is not a confirmed fix. The current installer source now
+also verifies the packaged DTB hash and aborts if it cannot extract the official
+header-v2 boot image's embedded DTB; these latest safeguards are **not** in the
+previously assembled ZIP. DTBO is never flashed; the installer refuses to write
+`boot` unless the DTBO partition matches the audited LineageOS 22.2 2026-12-14
+image. Selector metadata matches, but the overlay has not been applied to the
+custom DTB on-device or fully runtime-validated. The old `Image.gz` also
+predates the SDE source patch and the new module-signature config change; a full
+image rebuild has not completed after those edits.
+
+- Previous staged kernel-only artifact (superseded; do not treat as a fix):
+  `artifacts/AnyKernel3-surya-5.4.302-lineage-22.2.zip`
+- Previous artifact SHA-256:
+  `ffe5b210dfcad27e6cb4d898d62d9cf7575c3c424f751f0be701a20a1c6f75b5`
+- Previous DTB candidate (built with the older installer; not the current source
+  package): `out/surya-lineage22.2-5.4.302/AnyKernel3-surya-5.4.302-lineage-22.2-dtb-candidate.zip`
+- Previous candidate SHA-256:
+  `43f974ea240e841f08439c68b16727e868ce04cb6cdee2d3a6fe28c4303186a3`
+- Current builder output target, **not yet rebuilt**:
+  `artifacts/AnyKernel3-surya-5.4.302-lineage-22.2-dtb-candidate.zip`
+
+No successful device boot has been confirmed, and the exact ZIP used for the
+reported loop has not been tied to a checksum. The candidate is not a confirmed
+fix. Do not reuse the withdrawn 4.14.356 ZIP. Termux reported pstore mounted but
+empty after the loops, so there is no pstore record available from that check.
+
+## Device-tree boot settings used
+
+Inspected `LineageOS/android_device_xiaomi_surya`, branch `lineage-22.2`,
+commit `e5a8a8a42c95d8ad588f261bdc9d60c75ca3b3fd`. Its `BoardConfig.mk` sets:
+
+- `BOARD_KERNEL_IMAGE_NAME := Image.gz`
+- `BOARD_INCLUDE_DTB_IN_BOOTIMG := true`
+- `BOARD_MKBOOTIMG_ARGS := --header_version 2`
+- base `0x00000000`, page size `4096`
+- `BOARD_KERNEL_SEPARATED_DTBO := true`
+- boot partition size `134217728` bytes; DTBO partition size `25165824` bytes
+- kernel config list `surya_defconfig vendor/debugfs.config`
+
+The previous DTB candidate carried `Image.gz` and the built
+`sdmmagpie-surya.dtb` (named `dtb` for AnyKernel3). The current installer source
+is intended to repack the existing boot image while preserving its header and
+ramdisk, replacing the embedded DTB, then write
+`/dev/block/bootdevice/by-name/boot` (`IS_SLOT_DEVICE=0`). It now aborts before
+writing if the extracted boot image has no standalone DTB component. It does not
+include or flash `dtbo.img`; DTBO remains a separate partition. The installer
+requires that partition to match the audited official 2026-12-14 image exactly
+(SHA-256 `a1f93d2abd0ded5fafb73a3109c3544caf604751cffda63336c3213fffc3cfb4`)
+and aborts otherwise.
+
+The custom base DTB root reports `qcom,sdmmagpie`, MSM ID 365, and board ID
+`0,0`. The single audited DTBO entry reports ID/revision `0,0` and includes
+`qcom,sdmmagpie` in its compatible list. This is a metadata-level selector
+match only; we have not applied the overlay to the custom DTB or tested the pair
+on a device. The earlier staged kernel-only ZIP kept the stock embedded DTB; the
+later DTB candidate was intended as a packaging comparison but is not confirmed
+as the package used in the user's test.
+
+## Boot-critical config audit
+
+The first boot-focused config audit found `CONFIG_TMPFS` unset. LineageOS 22.2
+`init.rc` mounts tmpfs at `/tmp`, `/mnt/vm`, and `/data_mirror`; those mount
+calls cannot succeed when tmpfs support is absent (init may continue, but
+userspace loses those required temporary filesystems). `surya_defconfig` now
+explicitly enables `CONFIG_TMPFS=y` and `CONFIG_TMPFS_POSIX_ACL=y`, matching
+the official Surya 4.14 defconfig's ACL setting. Kconfig also enables
+`CONFIG_TMPFS_XATTR=y` through the ACL dependency.
+
+The previously resolved `.config` confirmed built-in initrd,
+DM/DM-verity/DM-crypt/default key, ext4/F2FS, UFS host/platform/controller,
+Binder IPC, SELinux, and pstore/ramoops support. The earlier
+`Image.gz dtbs modules` build completed successfully and MODPOST processed 189
+modules. That output predates the latest SDE patch and the new change disabling
+forced module signatures; no rebuilt `.config` or `Image.gz` has verified those
+source changes yet. The earlier TMPFS fix closes a concrete early-userspace
+config gap but does **not** prove the kernel reaches Android init on hardware.
+
+## Ramdisk, modules, and root audit
+
+- **Ramdisk:** no substitute or dummy ramdisk was fabricated. AnyKernel3
+  unpacks/re-packs the current boot image, preserves its ramdisk and header,
+  and replaces `Image.gz` plus the embedded Surya DTB in the new candidate.
+- **Vendor modules:** the inspected vendor `netmgrd.rc` loads `rmnet_ctl` and
+  `rmnet_core` at boot. It can also request `rmnet_shs`, `rmnet_perf`, and
+  `rmnet_offload`. No `.ko` files or module load-list files were found in the
+  inspected proprietary vendor checkout, and the inspected device tree has no
+  `BOARD_VENDOR_KERNEL_MODULES` or `modules.load` declaration. The kernel tree
+  has source for `rmnet_core`/`rmnet_ctl`, `rmnet_shs`, and `rmnet_offload`, but
+  no matching `rmnet_perf` module target was found.
+- **Module signing/build:** `surya_defconfig` now keeps module signature
+  verification enabled while leaving `CONFIG_MODULE_SIG_FORCE` unset; this
+  avoids rejecting the installed vendor modules solely because their
+  signing key is unknown. Permissive loading still taints modules and does not
+  establish symbol-version/ABI compatibility. The aggregate
+  `make Image.gz dtbs modules` build previously passed MODPOST and produced 189
+  unsigned `.ko` files under the kernel output. The `get_hw_version_platform`
+  export is supplied by `hwid.ko` (`CONFIG_MI_HARDWARE_ID=m`); a new SM6150
+  QDSP6v2 Kconfig entry selects ALSA compressed-offload support, providing
+  `snd_compr_use_pause_in_draining` from `vmlinux`; WIL6210 and MSM_11AD are
+  disabled because Surya has no 60 GHz 802.11ad adapter and the device-tree
+  fragment deliberately keeps `DEBUG_FS` disabled. A separate isolated
+  `modules_install` audit signed temporary copies of all 189 modules with the
+  build-generated certificate, SHA-256 fingerprint
+  `21:4E:B4:7D:08:FE:46:CE:7B:60:09:29:CB:70:DE:BD:6F:41:81:2D:CD:C4:DA:B7:55:CD:F5:E1:69:EF:EB:3E`.
+  The earlier all-unsigned result was a false negative in the audit script: it
+  expected a NUL after the signature marker, while `sign-file` appends the
+  marker ending in a newline. The corrected trailer check found all 189/189
+  staged modules signed. The raw output `.ko` files remain unsigned. No depmod
+  index was generated in the staging audit, and the device's trusted signer is
+  unknown. No `.ko` is in the ZIP; module load order and vendor compatibility
+  remain unverified.
+- **Vendor RMNET modules:** the inspected `netmgrd.rc` requests `rmnet_ctl` and
+  `rmnet_core` at boot and can request `rmnet_shs`, `rmnet_perf`, and
+  `rmnet_offload`. This build produced `rmnet_ctl`, `rmnet_core`, `rmnet_shs`,
+  and `rmnet_offload`, but no `rmnet_perf.ko`. The inspected proprietary vendor
+  checkout contains no prebuilt `.ko` files or module load-list files. The
+  `rmnet_shs` and `rmnet_offload` depend on `rmnet_core`; the `netmgrd.rc`
+  rules call `modprobe`, so success depends on device-side `modules.dep` and
+  those modules being installed. The inspected device tree declares no vendor
+  kernel modules. Forced signature enforcement is now disabled in the source
+  defconfig, so an unknown vendor signing key will not alone block module
+  loading; symbol-version and ABI compatibility remain unverified.
+- **KernelSU:** no KernelSU integration was found in the inspected kernel
+  source. Replacing the installed kernel would not be expected to retain the
+  currently reported KernelSU root.
+
+These runtime compatibility blockers remain unresolved. In particular, the ZIP
+must not be described as a complete module/DTBO/ramdisk-matched ROM boot image.
+
+## Build and package validation
+
+- Local kernel source base: `Aghskdhy/android_kernel_xiaomi_sm8350` at
+  `b9686a44f5ebd02ed771295695d4c92179e57c31`, built from the current local
+  Surya port worktree.
+- Configuration: `surya_defconfig` merged with the official
+  `vendor/debugfs.config`; `CONFIG_DEBUG_FS` and `CONFIG_PAGE_OWNER` resolve
+  unset. Boot-critical built-ins include `BLK_DEV_INITRD`, `TMPFS` with POSIX
+  ACL, DM-verity/crypt/default-key, ext4/F2FS, UFS, Binder IPC, SELinux, and
+  pstore/ramoops console support. The source defconfig now leaves forced module
+  signature enforcement off; this change has not yet been rebuilt.
+  The Surya config sets `MI_HARDWARE_ID=m` and `SND_SOC_QDSP6V2=m`; Kconfig
+  selects `SND_COMPRESS_OFFLOAD=y`, and the non-target `WIL6210`/`MSM_11AD`
+  modules are disabled.
+- The **earlier local build** used LineageOS Clang r416183b at
+  `54220fd601050b350b2af7adc913089ebf0e7aed` and AArch64 GCC 4.9 cross tools
+  at `5e030eafe024784a73cdf47e6936ac0dbfc763dc`. This is historical provenance,
+  not the current Actions workflow toolchain.
+- Kernel release: `5.4.302+`.
+- The boot-config `make Image.gz dtbs modules` build completed successfully
+  with 189 `.ko` outputs; MODPOST reported no undefined symbols. Log:
+  `out/surya-lineage22.2-5.4.302/build-image-dtbs-modules-boot-config.log`.
+  The original log records the SDE connector uninitialized-pointer warnings
+  and `thermal_core.c` sysfs `snprintf` warnings. The SDE path was reviewed and
+  patched in source; `sde_connector.o` compiles with
+  `-Werror=sometimes-uninitialized`, but the full kernel image has not been
+  rebuilt after that patch. The thermal warnings remain outside this boot
+  triage.
+- `olddefconfig` warns that `IOMMU_DEBUGFS` is selected while the official
+  `vendor/debugfs.config` leaves `DEBUG_FS=n`; this did not stop the build.
+- `Image.gz` SHA-256:
+  `0f1ff97c142151502cdcf29c19195dad7b3f80a94eca68861e8460a3aa0c7a46`
+- `sdmmagpie-surya.dtb` SHA-256 (included as `dtb` in the new candidate):
+  `70cdedbc96c5f0b83e4bcf95209db4bde87a537118d800aa6e212c2e435cb3cd`
+- The builder checks `gzip -t`, the DTB FDT header/Surya identifiers, the
+  ramoops node/region, pstore kernel settings, archive integrity, and the
+  packaged DTB hash. The installer now checks the same packaged DTB hash and
+  aborts if it cannot extract the existing header-v2 embedded DTB before
+  repacking. It rejects any DTBO or `.ko` payload.
+- The GitHub build workflow now merges the official `vendor/debugfs.config`,
+  checks the resolved module-signature settings, installs AArch64 GNU cross
+  tools, and packages to the artifact path it actually uploads. It records the
+  Zig bundled-Clang toolchain in `package-info.txt` instead of mislabeling it as
+  the historical LineageOS Clang build. Shell syntax checks passed, but no
+  build was run from this uncommitted workspace state.
+- The user reports a logo-to-reboot loop on a 5.4.302 Surya test and five
+  repeated loops. Termux showed root access, pstore mounted read-write but
+  empty, and no `ramoops`/`pstore` matches in current `dmesg`. The exact ZIP hash
+  used in that test is not confirmed; no successful boot is claimed.

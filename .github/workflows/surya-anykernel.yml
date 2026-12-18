@@ -28,8 +28,9 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install --no-install-recommends -y \
-            bc bison build-essential ccache cpio flex dwarves libelf-dev \
-            libncurses-dev libssl-dev lld python3-venv unzip zip
+            bc binutils-aarch64-linux-gnu bison build-essential ccache cpio \
+            flex gcc-aarch64-linux-gnu dwarves libelf-dev libncurses-dev \
+            libssl-dev lld python3-venv unzip zip
 
       - name: Cache Zig wheel download
         uses: actions/cache@v4
@@ -75,13 +76,13 @@ jobs:
             CROSS_COMPILE=aarch64-linux-gnu-
             "CC=ccache $RUNNER_TEMP/ccache-wrappers/clang"
             "LD=$(command -v ld.lld)"
-            AR=ar
-            NM=nm
+            AR=aarch64-linux-gnu-ar
+            NM=aarch64-linux-gnu-nm
             "OBJCOPY=$GITHUB_WORKSPACE/scripts/ci/zig-objcopy"
-            OBJDUMP=objdump
-            READELF=readelf
-            OBJSIZE=size
-            STRIP=strip
+            OBJDUMP=aarch64-linux-gnu-objdump
+            READELF=aarch64-linux-gnu-readelf
+            OBJSIZE=aarch64-linux-gnu-size
+            STRIP=aarch64-linux-gnu-strip
             HOSTCC=gcc
             HOSTCXX=g++
             HOSTAR=ar
@@ -89,14 +90,23 @@ jobs:
             YACC=bison
           )
           make -j"$(nproc)" "${make_args[@]}" surya_defconfig
+          scripts/kconfig/merge_config.sh -m -O out/surya \
+            out/surya/.config arch/arm64/configs/vendor/debugfs.config
+          make -j"$(nproc)" "${make_args[@]}" olddefconfig
+          grep -Fqx '# CONFIG_DEBUG_FS is not set' out/surya/.config
+          grep -Fqx '# CONFIG_PAGE_OWNER is not set' out/surya/.config
+          grep -Fqx '# CONFIG_MODULE_SIG_FORCE is not set' out/surya/.config
           make -j"$(nproc)" "${make_args[@]}" Image.gz dtbs
 
       - name: Package and validate AnyKernel3 ZIP
         run: |
           set -euo pipefail
-          scripts/build-anykernel3.sh out/surya
+          BUILD_COMPILER='ziglang 0.14.1 bundled Clang via scripts/ci/zig-clang' \
+          BUILD_TOOLCHAIN='Ubuntu 24.04 AArch64 GNU cross tools (CROSS_COMPILE=aarch64-linux-gnu-)' \
+          BUILD_CONFIGURATION='surya_defconfig + vendor/debugfs.config; olddefconfig-verified' \
+            scripts/build-anykernel3.sh out/surya out/AnyKernel3-surya.zip
           unzip -tq out/AnyKernel3-surya.zip
-          sha256sum out/AnyKernel3-surya.zip | tee out/AnyKernel3-surya.zip.sha256
+          (cd out && sha256sum -c AnyKernel3-surya.zip.sha256)
 
       - name: Save kernel compiler cache
         if: success()

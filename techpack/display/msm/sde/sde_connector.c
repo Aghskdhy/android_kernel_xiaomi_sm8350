@@ -95,16 +95,27 @@ static inline struct sde_kms *_sde_connector_get_kms(struct drm_connector *conn)
 static int sde_backlight_device_update_status(struct backlight_device *bd)
 {
 	int brightness;
-	struct dsi_display *dsi_display;
-	struct dp_panel *dp_panel;
-	struct sde_connector *c_conn = bl_get_data(bd);
-	int bl_lvl;
+	struct dsi_display *dsi_display = NULL;
+	struct dp_panel *dp_panel = NULL;
+	struct sde_connector *c_conn;
+	int bl_lvl = 0;
 	struct drm_event event;
 	int rc = 0;
 	struct sde_kms *sde_kms;
 	struct sde_vm_ops *vm_ops;
 	u32 bl_max_level = 0;
 	u32 brightness_max_level = 0;
+
+	if (!bd) {
+		SDE_ERROR("invalid backlight device\n");
+		return -EINVAL;
+	}
+
+	c_conn = bl_get_data(bd);
+	if (!c_conn) {
+		SDE_ERROR("invalid connector data\n");
+		return -EINVAL;
+	}
 
 	sde_kms = _sde_connector_get_kms(&c_conn->base);
 	if (!sde_kms) {
@@ -121,8 +132,17 @@ static int sde_backlight_device_update_status(struct backlight_device *bd)
 
 	if (c_conn->connector_type == DRM_MODE_CONNECTOR_DSI) {
 		dsi_display = (struct dsi_display *) c_conn->display;
+		if (!dsi_display || !dsi_display->panel) {
+			SDE_ERROR("invalid DSI display or panel\n");
+			return -EINVAL;
+		}
+
 		brightness_max_level =
 			dsi_display->panel->bl_config.brightness_max_level;
+		if (!brightness_max_level) {
+			SDE_ERROR("invalid DSI brightness range\n");
+			return -EINVAL;
+		}
 
 		if (brightness > brightness_max_level)
 			brightness = brightness_max_level;
@@ -134,17 +154,24 @@ static int sde_backlight_device_update_status(struct backlight_device *bd)
 			int bl_range = dsi_display->panel->bl_config.bl_max_level - bl_min;
 
 			/* map UI brightness into driver backlight level rounding it */
-			bl_lvl = bl_min + DIV_ROUND_CLOSEST((brightness - 1) * bl_range,
-				dsi_display->panel->bl_config.brightness_max_level - 1);
-		} else {
-			bl_lvl = 0;
+			if (brightness_max_level == 1)
+				bl_lvl = bl_min;
+			else
+				bl_lvl = bl_min + DIV_ROUND_CLOSEST((brightness - 1) * bl_range,
+					brightness_max_level - 1);
 		}
 	} else if (c_conn->connector_type == DRM_MODE_CONNECTOR_eDP) {
 		dp_panel = (struct dp_panel *) c_conn->drv_panel;
-		if (dp_panel) {
-			bl_max_level = dp_panel->bl_config.bl_max_level;
-			brightness_max_level =
-				dp_panel->bl_config.brightness_max_level;
+		if (!dp_panel) {
+			SDE_ERROR("invalid DP panel\n");
+			return -EINVAL;
+		}
+
+		bl_max_level = dp_panel->bl_config.bl_max_level;
+		brightness_max_level = dp_panel->bl_config.brightness_max_level;
+		if (!bl_max_level || !brightness_max_level) {
+			SDE_ERROR("invalid DP brightness range\n");
+			return -EINVAL;
 		}
 
 		if (brightness > bl_max_level)
@@ -157,10 +184,19 @@ static int sde_backlight_device_update_status(struct backlight_device *bd)
 
 		if (!bl_lvl && brightness)
 			bl_lvl = 1;
+	} else {
+		SDE_ERROR("unsupported connector type %d for backlight\n",
+			c_conn->connector_type);
+		return -EINVAL;
 	}
 
-	if (!dsi_display->panel->bl_config.allow_bl_update) {
-		dsi_display->panel->bl_config.unset_bl_level = bl_lvl;
+	if (dsi_display) {
+		if (!dsi_display->panel->bl_config.allow_bl_update) {
+			dsi_display->panel->bl_config.unset_bl_level = bl_lvl;
+			return 0;
+		}
+	} else if (!c_conn->allow_bl_update) {
+		c_conn->unset_bl_level = bl_lvl;
 		return 0;
 	}
 
@@ -182,7 +218,10 @@ static int sde_backlight_device_update_status(struct backlight_device *bd)
 		}
 		rc = c_conn->ops.set_backlight(&c_conn->base,
 				c_conn->display, bl_lvl);
-		dsi_display->panel->bl_config.unset_bl_level = 0;
+		if (dsi_display)
+			dsi_display->panel->bl_config.unset_bl_level = 0;
+		else
+			c_conn->unset_bl_level = 0;
 	}
 
 done:
@@ -1086,6 +1125,10 @@ void sde_connector_helper_bridge_disable(struct drm_connector *connector)
 	c_conn = to_sde_connector(connector);
 	if (c_conn->connector_type == DRM_MODE_CONNECTOR_DSI) {
 		display = (struct dsi_display *) c_conn->display;
+		if (!display) {
+			SDE_ERROR("invalid DSI display\n");
+			return;
+		}
 		poms_pending = display->poms_pending;
 	}
 
@@ -1108,12 +1151,14 @@ void sde_connector_helper_bridge_disable(struct drm_connector *connector)
 
 	if (display && display->panel)
 		display->panel->bl_config.allow_bl_update = false;
+	else if (c_conn->connector_type == DRM_MODE_CONNECTOR_eDP)
+		c_conn->allow_bl_update = false;
 }
 
 void sde_connector_helper_bridge_enable(struct drm_connector *connector)
 {
 	struct sde_connector *c_conn = NULL;
-	struct dsi_display *display;
+	struct dsi_display *display = NULL;
 	struct sde_kms *sde_kms;
 
 	sde_kms = _sde_connector_get_kms(connector);
@@ -1126,6 +1171,10 @@ void sde_connector_helper_bridge_enable(struct drm_connector *connector)
 
 	if (c_conn->connector_type == DRM_MODE_CONNECTOR_DSI) {
 		display = (struct dsi_display *) c_conn->display;
+		if (!display || !display->panel) {
+			SDE_ERROR("invalid DSI display or panel\n");
+			return;
+		}
 
 		/*
 		 * Special handling for some panels which need atleast
@@ -1138,9 +1187,14 @@ void sde_connector_helper_bridge_enable(struct drm_connector *connector)
 					BL_UPDATE_DELAY_UNTIL_FIRST_FRAME)
 			sde_encoder_wait_for_event(c_conn->encoder,
 					MSM_ENC_TX_COMPLETE);
-	}
 
-	display->panel->bl_config.allow_bl_update = true;
+		display->panel->bl_config.allow_bl_update = true;
+	} else if (c_conn->connector_type != DRM_MODE_CONNECTOR_eDP) {
+		SDE_ERROR("unsupported connector type %d for bridge enable\n",
+			c_conn->connector_type);
+		return;
+	}
+	/* eDP's post-enable path owns allow_bl_update after hardware is ready. */
 
 	if (!sde_in_trusted_vm(sde_kms) && c_conn->bl_device) {
 		c_conn->bl_device->props.power = FB_BLANK_UNBLANK;

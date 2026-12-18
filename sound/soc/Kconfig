@@ -34,6 +34,14 @@ config SND_SOC_COMPRESS
 	bool
 	select SND_COMPRESS_OFFLOAD
 
+# The SM6150 techpack Makefile builds QDSP6v2 from sm6150auto.conf.
+# Record that dependency in Kconfig so its ALSA compressed-offload APIs exist.
+config SND_SOC_QDSP6V2
+	tristate
+	depends on ARCH_SM6150
+	default m
+	select SND_SOC_COMPRESS
+
 config SND_SOC_TOPOLOGY
 	bool
 
