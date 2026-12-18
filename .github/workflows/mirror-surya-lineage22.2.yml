@@ -1,0 +1,75 @@
+name: Mirror LineageOS Surya boot assets
+
+on:
+  push:
+    branches:
+      - arena/ecbe7eb6-android-kernel-xiaomi-sm8350
+    paths:
+      - .github/workflows/mirror-surya-lineage22.2.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  mirror:
+    name: Mirror 2026-12-14 official boot assets
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Download pinned LineageOS images
+        env:
+          BASE_URL: https://mirrorbits.lineageos.org/full/surya/20261214
+        run: |
+          set -euo pipefail
+          mkdir -p rom-assets
+
+          for asset in boot.img dtbo.img vbmeta.img; do
+            curl --fail --location --silent --show-error \
+              --retry 5 --retry-all-errors --connect-timeout 30 \
+              --output "rom-assets/$asset" "$BASE_URL/$asset"
+            test -s "rom-assets/$asset"
+          done
+
+          python3 - <<'PY'
+          from pathlib import Path
+
+          data_by_name = {
+              name: (Path("rom-assets") / name).read_bytes()
+              for name in ("boot.img", "dtbo.img", "vbmeta.img")
+          }
+          expected = {
+              "boot.img": (b"ANDROID!",),
+              # DT table magic may be represented in either byte order.
+              "dtbo.img": (bytes.fromhex("d7b7ab1e"), bytes.fromhex("1eabb7d7")),
+              "vbmeta.img": (b"AVB0",),
+          }
+          for name, magics in expected.items():
+              data = data_by_name[name]
+              if not any(data.startswith(magic) for magic in magics):
+                  raise SystemExit(f"Unexpected image header: {name}")
+              print(f"{name}: {len(data)} bytes; expected header found")
+          PY
+
+          sha256sum rom-assets/boot.img rom-assets/dtbo.img rom-assets/vbmeta.img \
+            > rom-assets/SHA256SUMS
+          cat > rom-assets/SOURCE.txt <<'EOF'
+          Source page: https://download.lineageos.org/devices/surya/builds
+          Build: lineage-22.2-20261214-nightly-surya-signed.zip
+          Asset source: https://mirrorbits.lineageos.org/full/surya/20261214/
+          Contents: boot.img, dtbo.img, vbmeta.img
+          SHA256SUMS records hashes computed after download; they are not upstream-published checksums.
+          EOF
+          cat rom-assets/SHA256SUMS
+
+      - name: Upload temporary mirror artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: surya-lineage22.2-20261214-boot-assets
+          path: rom-assets/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 3
