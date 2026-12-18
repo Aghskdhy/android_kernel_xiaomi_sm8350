@@ -248,14 +248,25 @@ def ramdisk_report(data: bytes | None) -> list[str]:
     if not entries:
         return report + ["- No `newc` CPIO entries were recognized."]
 
+    report.append("- CPIO path listing:")
+    for entry in entries[:100]:
+        file_type = entry["mode"] & 0o170000
+        kind = {
+            0o040000: "directory",
+            0o100000: "file",
+            0o120000: "symlink",
+            0o020000: "character device",
+            0o060000: "block device",
+        }.get(file_type, "other")
+        report.append(
+            f"  - `{safe_text(entry['name'], 160)}` ({kind}, {len(entry['data'])} bytes)."
+        )
+    if len(entries) > 100:
+        report.append(f"  - ... and {len(entries) - 100} more entries.")
+
     dev_entries = [e for e in entries if e["name"] == "dev" or e["name"].startswith("dev/")]
-    report.append(f"- CPIO entries under `dev/`: `{len(dev_entries)}`.")
-    if dev_entries:
-        for entry in dev_entries[:30]:
-            kind = "directory" if (entry["mode"] & 0o170000) == 0o040000 else "entry"
-            report.append(f"  - `{safe_text(entry['name'], 120)}` ({kind}).")
-        if len(dev_entries) > 30:
-            report.append(f"  - ... and {len(dev_entries) - 30} more entries.")
+    dev_nodes = [e for e in dev_entries if (e["mode"] & 0o170000) in (0o020000, 0o060000)]
+    report.append(f"- CPIO entries under `dev/`: `{len(dev_entries)}`; packaged character/block device nodes: `{len(dev_nodes)}`.")
 
     rc_or_fstab: list[tuple[str, bytes]] = []
     for entry in entries:
@@ -278,10 +289,10 @@ def ramdisk_report(data: bytes | None) -> list[str]:
         text = content.decode("utf-8", "replace")
         for line_number, line in enumerate(text.splitlines(), 1):
             if pattern.search(line):
-                matched.append(f"{safe_text(name, 100)}:{line_number}: {safe_text(line, 220)}")
-                if len(matched) >= 70:
+                matched.append(f"{safe_text(name, 100)}:{line_number}: {safe_text(line, 700)}")
+                if len(matched) >= 100:
                     break
-        if len(matched) >= 70:
+        if len(matched) >= 100:
             break
     if matched:
         report.append("- Relevant `/dev`, tmpfs/devtmpfs, first-stage, AVB, and encryption lines:")
