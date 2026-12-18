@@ -1,25 +1,37 @@
-# Surya LineageOS 22.2 diagnostic kernel build
+# Surya LineageOS 22.2 diagnostic kernel — WITHDRAWN
 
-This is a reproducible build/package recipe for the official LineageOS 22.2 Surya kernel (`LineageOS/android_kernel_xiaomi_surya`, branch `lineage-22.2`). It is separate from this repository's local 5.4 kernel build. The resulting kernel is diagnostic, has **not** been boot-tested on a device, and must not be represented as a confirmed fix for the earlier bootloop.
+> **Do not flash this diagnostic build.** A device test was reported not to boot on Surya; the device has since been restored. The cause is not known, and no replacement has been validated. The successful compile, gzip check, and ZIP integrity check did **not** establish boot compatibility.
 
-## Build
+This is the postmortem and reproducible build record for the official LineageOS 22.2 Surya kernel (`LineageOS/android_kernel_xiaomi_surya`, branch `lineage-22.2`), separate from this repository's local 5.4 kernel. The failed ZIP was removed from the current branch; its original contents remain in Git history at commit `6995dfa62` for forensic comparison only.
 
-Run from this repository root on a Linux x86-64 host with Git, Make, Perl, Python 3, OpenSSL, pkg-config, Info-ZIP (`zip`, `unzip`, `zipinfo`), gzip, `sha256sum`, and `nproc` installed. The script pins the official kernel, LineageOS Clang r416183b, and the Android ARM64 GCC 4.9 support toolchain by commit. It downloads these repositories and keeps the kernel output under `${TMPDIR:-/tmp}/surya-lineage22.2` by default; the generated package goes to `test-artifacts/` in this repository.
+## What was verified
+
+- Source commit: `21aca2e848f6697311ad801176e4c4aa4ddc52c7`.
+- Kernel release: `4.14.356-openela-rc1`.
+- Clang: LineageOS `clang-r416183b`, commit `54220fd601050b350b2af7adc913089ebf0e7aed`.
+- `Image.gz` compiled and passed `gzip -t`; the ZIP passed its archive-integrity check.
+- The package's installer text selected `/dev/block/bootdevice/by-name/boot`, with `IS_SLOT_DEVICE=0`, and the archive contained no replacement DTB/DTBO or ramdisk payload.
+
+These are build and static-package checks only. The AnyKernel framework's repacking behavior on the user's actual boot image, kernel/ROM build compatibility, and successful device boot were not verified. The installed boot image, exact ROM build ID, installation log, and failure/panic logs are unavailable, so the root cause cannot be responsibly assigned.
+
+## Risk to review before any future build
+
+The withdrawn config enabled global dynamic debug (`dyndbg=+p`) and raised console/message log levels. That is unusually verbose and could contribute to excessive boot-time logging, but there is no evidence proving it caused this failure. The package also replaced the kernel while retaining the device's existing boot-image components; that repacking path was not exercised on the device. Do not produce another flashable package by merely repeating the old build.
+
+## Build / package status
+
+The build script still supports reproducing the kernel image for forensic analysis. By default it stops after building and checking `Image.gz`, before creating a ZIP, because the previous device test failed. An explicit `RECREATE_WITHDRAWN_ZIP_FOR_FORENSICS=1` override exists only to reproduce the old archive for forensic comparison; it does not make that archive safe to flash. To resume normal packaging, first identify and address the failure, then make a corrected image and validate it on-device with a known-good recovery path.
+
+The earlier ZIP was an ordinary branch artifact, not a GitHub Release asset. It has been withdrawn from the branch and must not be reused.
+
+## Safe evidence collection from the restored device
+
+Do not flash another kernel to gather evidence. If the device is currently booted and ADB is available, try these read-only commands before rebooting again:
 
 ```sh
-scripts/build-surya-lineage22.2.sh
+adb shell ls -la /sys/fs/pstore
+adb pull /sys/fs/pstore ./surya-pstore
+adb bugreport surya-bugreport.zip
 ```
 
-The script merges the official `vendor/debugfs.config` before `configs/surya-lineage-22.2-debug.config`, runs `olddefconfig`, builds `Image.gz` (not the currently failing DTB overlay targets), then assembles and validates the AnyKernel ZIP. To override the locations, set `BUILD_ROOT`, `KERNEL_SRC`, `CLANG_ROOT`, `GCC_ROOT`, `KERNEL_OUT`, `OUTPUT_ZIP`, and/or `JOBS`. On a host that cannot fetch the pinned repositories from GitHub, provide already-populated source/toolchain directories with the corresponding pinned commit IDs.
-
-The published build used host Clang 12.0.5 as `HOSTCC`/`HOSTCXX`; the script requires those binaries in `CLANG_ROOT/bin`. OpenSSL 1.1 development headers and a working `pkg-config --exists libcrypto` are required for host `extract-cert`.
-
-## Package safety and validation
-
-The package includes only the built `Image.gz` and the pinned AnyKernel3 installer framework; it does not include a replacement DTB, DTBO, or ramdisk. `anykernel.sh` targets `/dev/block/bootdevice/by-name/boot`, sets `IS_SLOT_DEVICE=0`, accepts `surya` and `karna`, and retains the installed ramdisk and boot-image compression format. The build script rejects DTB payloads, checks the ZIP structure and compressed kernel, and writes a SHA-256 sidecar.
-
-The expected kernel release is `4.14.356-openela-rc1`. The diagnostic config enables dynamic debug (`dyndbg=+p`), debugfs, ftrace/function tracing, pstore console/pmsg/ram, and a larger log buffer. Review the ZIP and checksum before use. Since device boot validation has not been performed, retain a known-good recovery path and boot image before any device-side testing.
-
-## Output
-
-By default the ZIP is written to `test-artifacts/AnyKernel3-surya-lineage-22.2-debug.zip`, with a `.sha256` sidecar. The output is intentionally an ordinary branch artifact, not a GitHub Release asset.
+If access to `/sys/fs/pstore` is denied, do not change permissions or install anything; report that result. Useful details for diagnosis are the exact LineageOS build filename/build date, what the failed boot looked like (black screen, stuck logo, repeated reboot, or fastboot), and how the device was restored. Do not share personal data from a bugreport; review/redact it first.

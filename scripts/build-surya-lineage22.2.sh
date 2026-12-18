@@ -139,6 +139,16 @@ image="$kernel_out/arch/arm64/boot/Image.gz"
 test -s "$image"
 gzip -t "$image"
 
+# The first reported Surya device test of this diagnostic image did not boot.
+# Keep the kernel build available for forensic work, but withhold the ZIP by
+# default until the failure is understood and a corrected image is validated.
+if [[ ${RECREATE_WITHDRAWN_ZIP_FOR_FORENSICS:-0} != 1 ]]; then
+	echo "Kernel image built: $image"
+	echo "No ZIP created: the previous diagnostic kernel failed to boot on Surya." >&2
+	exit 0
+fi
+echo "WARNING: recreating a withdrawn ZIP for forensic analysis only; do not flash it." >&2
+
 output_zip=${OUTPUT_ZIP:-"$repo_root/test-artifacts/AnyKernel3-surya-lineage-22.2-debug.zip"}
 if [[ "$output_zip" != /* ]]; then
 	output_zip="$repo_root/$output_zip"
