@@ -1,0 +1,108 @@
+name: Audit mirrored LineageOS Surya images
+
+on:
+  push:
+    branches:
+      - arena/ecbe7eb6-android-kernel-xiaomi-sm8350
+    paths:
+      - .github/workflows/audit-surya-rom-images.yml
+      - scripts/ci/audit-surya-rom-images.py
+  workflow_dispatch:
+    inputs:
+      mirror_run_id:
+        description: GitHub Actions run ID that contains the mirrored ROM images
+        required: true
+        default: "50277997329"
+        type: string
+
+permissions:
+  actions: read
+  checks: write
+  contents: read
+
+jobs:
+  audit:
+    name: Dump boot, DTBO, and vbmeta metadata
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Check out audit script
+        uses: actions/checkout@v4
+
+      - name: Download the mirrored image artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: surya-lineage22.2-20261214-boot-assets
+          path: rom-assets
+          repository: ${{ github.repository }}
+          run-id: ${{ github.event.inputs.mirror_run_id || '50277997329' }}
+          github-token: ${{ github.token }}
+
+      - name: Install ramdisk decompressors
+        run: |
+          sudo apt-get update
+          sudo apt-get install --no-install-recommends -y lz4 zstd
+
+      - name: Dump structural image and initramfs report
+        run: |
+          set -euo pipefail
+          python3 scripts/ci/audit-surya-rom-images.py rom-assets > audit-report.md
+          cat audit-report.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Publish report as a GitHub check
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          import urllib.error
+          import urllib.request
+          from pathlib import Path
+
+          repo = os.environ["GITHUB_REPOSITORY"]
+          token = os.environ["GITHUB_TOKEN"]
+          sha = os.environ["GITHUB_SHA"]
+          report = Path("audit-report.md").read_text(encoding="utf-8")
+          if len(report) > 60000:
+              report = report[:59000] + "\n\n_Report truncated to fit GitHub Checks output limits._\n"
+          payload = {
+              "name": "Surya LineageOS 22.2 image dump",
+              "head_sha": sha,
+              "status": "completed",
+              "conclusion": "success",
+              "details_url": f"https://github.com/{repo}/actions/runs/{os.environ['GITHUB_RUN_ID']}",
+              "output": {
+                  "title": "Offline dump of official 2026-12-14 boot assets",
+                  "summary": report,
+              },
+          }
+          request = urllib.request.Request(
+              f"https://api.github.com/repos/{repo}/check-runs",
+              data=json.dumps(payload).encode("utf-8"),
+              headers={
+                  "Accept": "application/vnd.github+json",
+                  "Authorization": f"Bearer {token}",
+                  "X-GitHub-Api-Version": "2022-11-28",
+                  "Content-Type": "application/json",
+              },
+              method="POST",
+          )
+          try:
+              with urllib.request.urlopen(request, timeout=30) as response:
+                  result = json.loads(response.read())
+          except urllib.error.HTTPError as exc:
+              raise SystemExit(f"GitHub Checks API returned HTTP {exc.code}: {exc.read().decode(errors='replace')[:1000]}")
+          print(f"Published check run {result['id']}: {result['html_url']}")
+          PY
+
+      - name: Upload the audit report
+        uses: actions/upload-artifact@v4
+        with:
+          name: surya-lineage22.2-20261214-audit-report
+          path: audit-report.md
+          if-no-files-found: error
+          retention-days: 14
