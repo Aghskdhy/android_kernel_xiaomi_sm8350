@@ -28,14 +28,20 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install --no-install-recommends -y \
-            bc bison build-essential cpio flex dwarves libelf-dev \
+            bc bison build-essential ccache cpio flex dwarves libelf-dev \
             libncurses-dev libssl-dev lld python3-venv unzip zip
+
+      - name: Cache Zig wheel download
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/pip
+          key: ziglang-pip-${{ runner.os }}-0.14.1
 
       - name: Install Zig Clang toolchain
         run: |
           python3 -m venv "$RUNNER_TEMP/zig-venv"
           "$RUNNER_TEMP/zig-venv/bin/python" -m pip install \
-            --disable-pip-version-check --no-cache-dir ziglang==0.14.1
+            --disable-pip-version-check ziglang==0.14.1
           zig_bin=$("$RUNNER_TEMP/zig-venv/bin/python" - <<'PY'
           import pathlib
           import ziglang
@@ -46,14 +52,28 @@ jobs:
           "$zig_bin" version
           echo "ZIG=$zig_bin" >> "$GITHUB_ENV"
 
+      - name: Restore kernel compiler cache
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ runner.temp }}/ccache
+          key: surya-ccache-${{ runner.os }}-zig-0.14.1-${{ hashFiles('arch/arm64/configs/surya_defconfig', 'scripts/ci/zig-clang') }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            surya-ccache-${{ runner.os }}-zig-0.14.1-${{ hashFiles('arch/arm64/configs/surya_defconfig', 'scripts/ci/zig-clang') }}-
+
       - name: Build kernel and device trees
         run: |
           set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/ccache-wrappers"
+          ln -sf "$GITHUB_WORKSPACE/scripts/ci/zig-clang" "$RUNNER_TEMP/ccache-wrappers/clang"
+          export CCACHE_DIR="$RUNNER_TEMP/ccache"
+          export CCACHE_COMPILERCHECK=content
+          export CCACHE_BASEDIR="$GITHUB_WORKSPACE"
+          export CCACHE_MAXSIZE=1G
           make_args=(
             O=out/surya
             ARCH=arm64
             CROSS_COMPILE=aarch64-linux-gnu-
-            "CC=$GITHUB_WORKSPACE/scripts/ci/zig-clang"
+            "CC=ccache $RUNNER_TEMP/ccache-wrappers/clang"
             "LD=$(command -v ld.lld)"
             AR=ar
             NM=nm
@@ -77,6 +97,13 @@ jobs:
           scripts/build-anykernel3.sh out/surya
           unzip -tq out/AnyKernel3-surya.zip
           sha256sum out/AnyKernel3-surya.zip | tee out/AnyKernel3-surya.zip.sha256
+
+      - name: Save kernel compiler cache
+        if: success()
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ runner.temp }}/ccache
+          key: surya-ccache-${{ runner.os }}-zig-0.14.1-${{ hashFiles('arch/arm64/configs/surya_defconfig', 'scripts/ci/zig-clang') }}-${{ github.run_id }}-${{ github.run_attempt }}
 
       - name: Upload flashable kernel package
         uses: actions/upload-artifact@v4
