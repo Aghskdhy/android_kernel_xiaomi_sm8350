@@ -172,14 +172,17 @@ must not be described as a complete module/DTBO/ramdisk-matched ROM boot image.
   `-Werror=sometimes-uninitialized`. The thermal warnings remain outside this
   boot triage. This old build's module outputs are not the ones from the later
   Actions build.
-- Actions run `50330849816` for commit `dab3a9767dda38b5058ce75bd5c74ce4b05a2425`
-  completed dependency installation, config resolution, and `Image.gz dtbs`
-  compilation with Zig 0.14.1 bundled Clang plus Ubuntu 24.04 AArch64 GNU cross
-  tools. It did not build modules. Its AnyKernel package-validation step failed
-  and no ZIP or checksum artifact was uploaded. The exact step output could not
-  be retrieved; the reason is unconfirmed. The builder now parses DTB ID cells
-  numerically instead of relying on the decompiler's exact zero formatting,
-  and the workflow annotates package-builder failure details for the next run.
+- Actions runs `50330849816` (`dab3a9767dda38b5058ce75bd5c74ce4b05a2425`) and
+  `50334007187` (`4e5e75d243ee74b2982755da5ed79b21c84b3181`) completed dependency
+  installation, config resolution, and `Image.gz dtbs` compilation with Zig
+  0.14.1 bundled Clang plus Ubuntu 24.04 AArch64 GNU cross tools. Neither built
+  modules. Both package-validation steps failed and no ZIP or checksum artifact
+  was uploaded. The second run's failure annotation said the DTB root compatible
+  check did not identify Surya/SDM Magpie; raw step logs were not retrievable.
+  The builder now parses FDT structure and root properties directly rather than
+  matching decompiled DTS text. This parser passed an offline package smoke test
+  using the DTB from the older 5.4 test artifact; that artifact was not flashed
+  or treated as a candidate. A corrected Actions rerun is pending.
 - `olddefconfig` warns that `IOMMU_DEBUGFS` is selected while the official
   `vendor/debugfs.config` leaves `DEBUG_FS=n`; this did not stop the build.
 - Earlier local `Image.gz` SHA-256 (not the Actions build):

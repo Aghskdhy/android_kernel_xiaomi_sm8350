@@ -90,55 +90,118 @@ if grep -Eq '^CONFIG_(DEBUG_FS|PAGE_OWNER)=y$' "$kernel_config"; then
 fi
 
 gzip -t "$kernel_image"
-python3 - "$surya_dtb" "$kernel_out/scripts/dtc/dtc" <<'PY'
+python3 - "$surya_dtb" <<'PY'
 from pathlib import Path
-import re
-import subprocess
+import struct
 import sys
 
 path = Path(sys.argv[1])
-dtc = Path(sys.argv[2])
 data = path.read_bytes()
 if len(data) < 40 or data[:4] != b"\xd0\x0d\xfe\xed":
     raise SystemExit(f"Invalid flattened device tree: {path}")
-total_size = int.from_bytes(data[4:8], "big")
+(
+    _, total_size, struct_offset, strings_offset, reserve_offset, version,
+    _, _, strings_size, struct_size,
+) = struct.unpack_from(">10I", data)
 if total_size < 40 or total_size > len(data):
     raise SystemExit(f"Invalid DTB total size in header: {total_size}")
-if not dtc.is_file() or not dtc.stat().st_mode & 0o111:
-    raise SystemExit(f"Missing executable kernel dtc: {dtc}")
-result = subprocess.run(
-    [str(dtc), "-I", "dtb", "-O", "dts", str(path)],
-    check=True, capture_output=True, text=True,
-)
-dts = result.stdout
-if 'model = "Xiaomi Redmi Note 10 Pro (Surya)";' not in dts:
-    raise SystemExit("DTB root does not contain the audited Surya model")
+if version < 17:
+    raise SystemExit(f"Unsupported DTB header version {version}; expected version 17 or newer")
+if not (40 <= struct_offset <= total_size and struct_offset + struct_size <= total_size):
+    raise SystemExit("Invalid DTB structure-block bounds")
+if not (40 <= strings_offset <= total_size and strings_offset + strings_size <= total_size):
+    raise SystemExit("Invalid DTB strings-block bounds")
+if not (40 <= reserve_offset < total_size):
+    raise SystemExit("Invalid DTB memory-reservation-map offset")
 
-def property_cells(scope, name):
-    match = re.search(rf"\b{re.escape(name)}\s*=\s*<([^>]*)>\s*;", scope)
-    if not match:
-        raise SystemExit(f"DTB is missing expected cell property {name}")
-    return [int(token, 0) for token in re.findall(r"0x[0-9a-fA-F]+|[0-9]+", match.group(1))]
+structure = data[struct_offset:struct_offset + struct_size]
+strings = data[strings_offset:strings_offset + strings_size]
+FDT_BEGIN_NODE, FDT_END_NODE, FDT_PROP, FDT_NOP, FDT_END = 1, 2, 3, 4, 9
 
+def fdt_string(offset, table, label):
+    if offset < 0 or offset >= len(table):
+        raise SystemExit(f"Invalid DTB {label} string offset: {offset}")
+    end = table.find(b"\0", offset)
+    if end < 0:
+        raise SystemExit(f"Unterminated DTB {label} string")
+    try:
+        return table[offset:end].decode("ascii")
+    except UnicodeDecodeError as exc:
+        raise SystemExit(f"Non-ASCII DTB {label}: {exc}")
+
+root = {}
+ramoops = {}
+stack = []
+pos = 0
+saw_end = False
+while pos + 4 <= len(structure):
+    token = struct.unpack_from(">I", structure, pos)[0]
+    pos += 4
+    if token == FDT_BEGIN_NODE:
+        end = structure.find(b"\0", pos)
+        if end < 0:
+            raise SystemExit("Unterminated node name in DTB structure")
+        node = fdt_string(pos, structure, "node name")
+        pos = (end + 4) & ~3
+        stack.append(node)
+    elif token == FDT_END_NODE:
+        if not stack:
+            raise SystemExit("Unbalanced node end in DTB structure")
+        stack.pop()
+    elif token == FDT_PROP:
+        if not stack or pos + 8 > len(structure):
+            raise SystemExit("Invalid property token in DTB structure")
+        length, name_offset = struct.unpack_from(">II", structure, pos)
+        pos += 8
+        end = pos + length
+        if end > len(structure):
+            raise SystemExit("DTB property extends beyond structure block")
+        name = fdt_string(name_offset, strings, "property name")
+        value = structure[pos:end]
+        pos = (end + 3) & ~3
+        if stack == [""]:
+            root[name] = value
+        elif stack == ["", "reserved-memory", "ramoops@9d800000"]:
+            ramoops[name] = value
+    elif token == FDT_NOP:
+        continue
+    elif token == FDT_END:
+        saw_end = True
+        break
+    else:
+        raise SystemExit(f"Unknown DTB structure token: {token}")
+if not saw_end:
+    raise SystemExit("DTB structure has no FDT_END token")
+
+def string_list(properties, name):
+    value = properties.get(name)
+    if value is None or not value.endswith(b"\0"):
+        raise SystemExit(f"DTB is missing terminated string property {name}")
+    try:
+        return [part.decode("ascii") for part in value[:-1].split(b"\0")]
+    except UnicodeDecodeError as exc:
+        raise SystemExit(f"Non-ASCII DTB string in {name}: {exc}")
+
+def property_cells(properties, name):
+    value = properties.get(name)
+    if value is None or len(value) == 0 or len(value) % 4:
+        raise SystemExit(f"DTB is missing a valid cell property {name}")
+    return list(struct.unpack(f">{len(value) // 4}I", value))
+
+if string_list(root, "model") != ["Xiaomi Redmi Note 10 Pro (Surya)"]:
+    raise SystemExit(f"DTB root has an unexpected model: {string_list(root, 'model')!r}")
+root_compatible = set(string_list(root, "compatible"))
+if not {"xiaomi,surya", "qcom,sdmmagpie"}.issubset(root_compatible):
+    raise SystemExit(f"DTB root compatible does not identify Surya/SDM Magpie: {sorted(root_compatible)!r}")
 for name, expected in (("qcom,msm-id", [0x16d, 0]), ("qcom,board-id", [0, 0])):
-    actual = property_cells(dts, name)
+    actual = property_cells(root, name)
     if actual != expected:
         raise SystemExit(f"Unexpected Surya DTB {name}: {actual!r}, expected {expected!r}")
 
-root_compatible = re.search(r'^\s*compatible\s*=\s*([^;]+);', dts, re.M)
-root_compatible_values = (
-    set(re.findall(r'"([^"]*)"', root_compatible.group(1))) if root_compatible else set()
-)
-if not {"xiaomi,surya", "qcom,sdmmagpie"}.issubset(root_compatible_values):
-    raise SystemExit("DTB root compatible does not identify Surya/SDM Magpie")
-
-ramoops_match = re.search(r"\bramoops@9d800000\s*\{([^{}]*)\};", dts, re.S)
-if not ramoops_match:
-    raise SystemExit("DTB is missing the expected Surya ramoops reserved-memory node")
-ramoops = ramoops_match.group(1)
-if not re.search(r'\bcompatible\s*=\s*"ramoops"\s*;', ramoops):
+if not ramoops:
+    raise SystemExit("DTB is missing /reserved-memory/ramoops@9d800000")
+if string_list(ramoops, "compatible") != ["ramoops"]:
     raise SystemExit("Surya ramoops node has an unexpected compatible property")
-
 expected_cells = {
     "reg": [0, 0x9d800000, 0, 0x400000],
     "record-size": [0x80000],

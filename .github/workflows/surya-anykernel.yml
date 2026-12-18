@@ -62,6 +62,7 @@ jobs:
             surya-ccache-${{ runner.os }}-zig-0.14.1-${{ hashFiles('arch/arm64/configs/surya_defconfig', 'scripts/ci/zig-clang') }}-
 
       - name: Build kernel and device trees
+        id: kernel
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/ccache-wrappers"
@@ -127,7 +128,7 @@ jobs:
           (cd out && sha256sum -c AnyKernel3-surya.zip.sha256)
 
       - name: Save kernel compiler cache
-        if: success()
+        if: ${{ !cancelled() && steps.kernel.outcome == 'success' }}
         uses: actions/cache/save@v4
         with:
           path: ${{ runner.temp }}/ccache
