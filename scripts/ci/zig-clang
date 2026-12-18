@@ -1,0 +1,56 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-2.0-only
+"""Kbuild-compatible Clang shim for Zig's bundled Clang."""
+
+import os
+import subprocess
+import sys
+
+zig = os.environ.get("ZIG")
+if not zig or not os.path.isfile(zig):
+    sys.exit("zig-clang: set ZIG to the ziglang/zig executable")
+
+args = sys.argv[1:]
+
+# The ARM32 compatibility vDSO uses GCC-style architecture flags that Zig's
+# target parser does not accept directly.
+if any(arg.startswith("--target=arm-linux-gnueabi") for arg in args):
+    args = ["-mcpu=cortex_a7" if arg == "-march=armv7-a" else arg for arg in args]
+
+# Allow the arm64 kernel's SMC instruction in the EL3 compilation unit.
+if "--target=aarch64-linux-gnu" in args:
+    args += ["-Xclang", "-target-feature", "-Xclang", "+el3"]
+
+# Zig's Clang driver mishandles Kbuild's dependency flags on some `-S`
+# invocations. Generate the dependency file separately, then emit assembly.
+depflags = [arg for arg in args if arg.startswith("-Wp,-MMD,")]
+if "-S" in args and depflags:
+    depfile = depflags[0].split(",", 2)[2]
+    try:
+        output = args[args.index("-o") + 1]
+    except (ValueError, IndexError):
+        sys.exit("zig-clang: -S invocation has no -o output")
+
+    dep_args = []
+    i = 0
+    while i < len(args):
+        arg = args[i]
+        if arg.startswith("-Wp,-MMD,") or arg == "-S":
+            i += 1
+            continue
+        if arg == "-o":
+            i += 2
+            continue
+        dep_args.append(arg)
+        i += 1
+
+    result = subprocess.run(
+        [zig, "cc", *dep_args, "-MM", "-MF", depfile, "-MT", output]
+    )
+    if result.returncode:
+        sys.exit(result.returncode)
+
+    compile_args = [arg for arg in args if not arg.startswith("-Wp,-MMD,")]
+    os.execv(zig, [zig, "cc", *compile_args])
+
+os.execv(zig, [zig, "cc", *args])

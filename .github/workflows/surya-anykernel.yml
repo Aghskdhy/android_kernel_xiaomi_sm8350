@@ -1,0 +1,89 @@
+name: Build Surya AnyKernel3
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: surya-anykernel-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build kernel and flashable ZIP
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install --no-install-recommends -y \
+            bc bison build-essential cpio flex dwarves libelf-dev \
+            libncurses-dev libssl-dev lld python3-venv unzip zip
+
+      - name: Install Zig Clang toolchain
+        run: |
+          python3 -m venv "$RUNNER_TEMP/zig-venv"
+          "$RUNNER_TEMP/zig-venv/bin/python" -m pip install \
+            --disable-pip-version-check --no-cache-dir ziglang==0.14.1
+          zig_bin=$("$RUNNER_TEMP/zig-venv/bin/python" - <<'PY'
+          import pathlib
+          import ziglang
+          print(pathlib.Path(ziglang.__file__).with_name("zig"))
+          PY
+          )
+          test -x "$zig_bin"
+          "$zig_bin" version
+          echo "ZIG=$zig_bin" >> "$GITHUB_ENV"
+
+      - name: Build kernel and device trees
+        run: |
+          set -euo pipefail
+          make_args=(
+            O=out/surya
+            ARCH=arm64
+            CROSS_COMPILE=aarch64-linux-gnu-
+            "CC=$GITHUB_WORKSPACE/scripts/ci/zig-clang"
+            "LD=$(command -v ld.lld)"
+            AR=ar
+            NM=nm
+            "OBJCOPY=$GITHUB_WORKSPACE/scripts/ci/zig-objcopy"
+            OBJDUMP=objdump
+            READELF=readelf
+            OBJSIZE=size
+            STRIP=strip
+            HOSTCC=gcc
+            HOSTCXX=g++
+            HOSTAR=ar
+            LEX=flex
+            YACC=bison
+          )
+          make -j"$(nproc)" "${make_args[@]}" surya_defconfig
+          make -j"$(nproc)" "${make_args[@]}" Image.gz dtbs
+
+      - name: Package and validate AnyKernel3 ZIP
+        run: |
+          set -euo pipefail
+          scripts/build-anykernel3.sh out/surya
+          unzip -tq out/AnyKernel3-surya.zip
+          sha256sum out/AnyKernel3-surya.zip | tee out/AnyKernel3-surya.zip.sha256
+
+      - name: Upload flashable kernel package
+        uses: actions/upload-artifact@v4
+        with:
+          name: AnyKernel3-Surya-${{ github.sha }}
+          path: |
+            out/AnyKernel3-surya.zip
+            out/AnyKernel3-surya.zip.sha256
+          if-no-files-found: error
+          retention-days: 30

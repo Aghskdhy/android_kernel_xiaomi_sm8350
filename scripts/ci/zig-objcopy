@@ -1,0 +1,40 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-2.0-only
+"""Kbuild-compatible objcopy shim for Zig's LLVM objcopy."""
+
+import os
+import shutil
+import sys
+
+zig = os.environ.get("ZIG")
+if not zig or not os.path.isfile(zig):
+    sys.exit("zig-objcopy: set ZIG to the ziglang/zig executable")
+
+args = sys.argv[1:]
+
+# Kbuild uses `-S` to strip debug info from VDSO ELF files. Preserving those
+# sections is harmless, and Zig's objcopy does not support ELF-to-ELF stripping.
+# The actual kernel Image is emitted with `-O binary` and follows the normal path.
+is_binary_output = "-O" in args and args[args.index("-O") + 1] == "binary"
+if "-S" in args and not is_binary_output:
+    positional = [arg for arg in args if not arg.startswith("-")]
+    if len(positional) == 2:
+        shutil.copyfile(positional[0], positional[1])
+        sys.exit(0)
+
+# Removing nonessential sections is unnecessary for this build and unsupported
+# by the bundled Zig objcopy implementation.
+filtered = []
+i = 0
+while i < len(args):
+    arg = args[i]
+    if arg in ("-R", "--remove-section"):
+        i += 2
+        continue
+    if arg in ("-S", "--strip-all", "--strip-debug"):
+        i += 1
+        continue
+    filtered.append(arg)
+    i += 1
+
+os.execv(zig, [zig, "objcopy", *filtered])
