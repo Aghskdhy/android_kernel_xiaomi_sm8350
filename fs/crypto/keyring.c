@@ -44,7 +44,7 @@ static void free_master_key(struct fscrypt_master_key *mk)
 
 	wipe_master_key_secret(&mk->mk_secret);
 
-	for (i = 0; i <= FSCRYPT_MODE_MAX; i++) {
+	for (i = 0; i <= FSCRYPT_MODE_MAX_PER_MODE_KEY; i++) {
 		fscrypt_destroy_prepared_key(&mk->mk_direct_keys[i]);
 		fscrypt_destroy_prepared_key(&mk->mk_iv_ino_lblk_64_keys[i]);
 		fscrypt_destroy_prepared_key(&mk->mk_iv_ino_lblk_32_keys[i]);
@@ -670,7 +670,13 @@ int fscrypt_ioctl_add_key(struct file *filp, void __user *_uarg)
 	if (arg.__flags) {
 		if (arg.__flags & ~__FSCRYPT_ADD_KEY_FLAG_HW_WRAPPED)
 			return -EINVAL;
-		if (arg.key_spec.type != FSCRYPT_KEY_SPEC_TYPE_IDENTIFIER)
+		/*
+		 * Modern wrapped keys use v2 identifiers.  Legacy Android
+		 * PRIVATE/ICE also uses the HW_WRAPPED flag with a v1 descriptor;
+		 * key setup restricts that blob to PRIVATE/ICE policies.
+		 */
+		if (arg.key_spec.type != FSCRYPT_KEY_SPEC_TYPE_IDENTIFIER &&
+		    arg.key_spec.type != FSCRYPT_KEY_SPEC_TYPE_DESCRIPTOR)
 			return -EINVAL;
 		secret.is_hw_wrapped = true;
 	}

@@ -337,6 +337,31 @@ Currently, the following pairs of encryption modes are supported:
 - AES-256-XTS for contents and AES-256-CTS-CBC for filenames
 - AES-128-CBC for contents and AES-128-CTS-CBC for filenames
 - Adiantum for both contents and filenames
+- Vendor-specific FSCRYPT_MODE_PRIVATE contents with AES-256-CTS-CBC filenames
+  for legacy Android ``fileencryption=ice`` filesystems
+
+FSCRYPT_MODE_PRIVATE (mode number 127) is a legacy, vendor-specific v1 format;
+its on-disk contents format is not interchangeable with ordinary AES-256-XTS
+policies.  A regular file uses the full 64-byte v1 master key directly as its
+AES-256-XTS key, without the normal v1 per-file key derivation.  The legacy
+Qualcomm ICE interface described the two 32-byte halves as a key and salt;
+this implementation preserves their byte order as one 64-byte blk-crypto key.
+This port currently accepts F2FS only; the historical Surya ext4 ICE path
+uses different DUN/data-unit semantics and is not implemented here.  F2FS file
+contents use the implicit DUN ``(inode_number << 32) | logical_block``.  The
+filesystem must have stable 32-bit inode and logical-block numbers, and use 4K
+filesystem blocks and pages.  The mount must enable ``inlinecrypt``; the block
+device must support AES-256-XTS, 4K data units, and 64-bit DUNs.
+
+For compatibility with the legacy Android ``fileencryption=ice,wrappedkey``
+configuration, v1 PRIVATE also accepts the legacy 64-byte wrapped-key payload
+when added under its v1 descriptor with Android's legacy hardware-wrapped flag.
+For regular-file contents, the payload is passed unchanged to a wrapped-key
+blk-crypto device, without v1 per-file key derivation; directory and symlink
+filename keys continue to use the existing v1 AES key derivation.  This is a
+device-specific extension, not the standardized v2 hardware-wrapped-key format.
+The kernel's acceptance of the payload does not guarantee that a particular
+KeyMint, secure monitor, or ICE implementation can program it.
 
 If unsure, you should use the (AES-256-XTS, AES-256-CTS-CBC) pair.
 

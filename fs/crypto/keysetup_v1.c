@@ -288,8 +288,29 @@ out:
 	return err;
 }
 
-int fscrypt_setup_v1_file_key(struct fscrypt_info *ci, const u8 *raw_master_key)
+int fscrypt_setup_v1_file_key(struct fscrypt_info *ci,
+			      const u8 *raw_master_key, bool is_hw_wrapped)
 {
+	/*
+	 * Legacy Android PRIVATE/ICE uses the v1 master key directly for file
+	 * contents.  The inline crypto engine receives the 64-byte payload as
+	 * the legacy 32-byte key plus 32-byte salt pair; no v1 per-file KDF is
+	 * used.  Legacy hardware-wrapped v1 keys are supported only for this mode.
+	 */
+	if (is_hw_wrapped &&
+	    ci->ci_policy.v1.contents_encryption_mode != FSCRYPT_MODE_PRIVATE)
+		return -EOPNOTSUPP;
+
+	if (S_ISREG(ci->ci_inode->i_mode) &&
+	    ci->ci_policy.v1.contents_encryption_mode == FSCRYPT_MODE_PRIVATE) {
+		if (ci->ci_policy.v1.flags & FSCRYPT_POLICY_FLAG_DIRECT_KEY)
+			return -EINVAL;
+		ci->ci_owns_key = true;
+		return fscrypt_prepare_key(&ci->ci_key, raw_master_key,
+					   ci->ci_mode->keysize,
+					   is_hw_wrapped, ci);
+	}
+
 	if (ci->ci_policy.v1.flags & FSCRYPT_POLICY_FLAG_DIRECT_KEY)
 		return setup_v1_file_key_direct(ci, raw_master_key);
 	else
@@ -300,20 +321,24 @@ int fscrypt_setup_v1_file_key_via_subscribed_keyrings(struct fscrypt_info *ci)
 {
 	struct key *key;
 	const struct fscrypt_key *payload;
+	unsigned int min_key_size = ci->ci_mode->keysize;
 	int err;
+
+	if (ci->ci_policy.v1.contents_encryption_mode == FSCRYPT_MODE_PRIVATE)
+		min_key_size = FSCRYPT_MAX_KEY_SIZE;
 
 	key = find_and_lock_process_key(FSCRYPT_KEY_DESC_PREFIX,
 					ci->ci_policy.v1.master_key_descriptor,
-					ci->ci_mode->keysize, &payload);
+					min_key_size, &payload);
 	if (key == ERR_PTR(-ENOKEY) && ci->ci_inode->i_sb->s_cop->key_prefix) {
 		key = find_and_lock_process_key(ci->ci_inode->i_sb->s_cop->key_prefix,
 						ci->ci_policy.v1.master_key_descriptor,
-						ci->ci_mode->keysize, &payload);
+						min_key_size, &payload);
 	}
 	if (IS_ERR(key))
 		return PTR_ERR(key);
 
-	err = fscrypt_setup_v1_file_key(ci, payload->raw);
+	err = fscrypt_setup_v1_file_key(ci, payload->raw, false);
 	up_read(&key->sem);
 	key_put(key);
 	return err;

@@ -48,6 +48,10 @@ static unsigned int fscrypt_get_dun_bytes(const struct fscrypt_info *ci)
 	unsigned int flags = fscrypt_policy_flags(&ci->ci_policy);
 	int ino_bits = 64, lblk_bits = 64;
 
+	/* PRIVATE v1 uses a 64-bit (inode << 32) | logical-block DUN. */
+	if (ci->ci_mode == &fscrypt_modes[FSCRYPT_MODE_PRIVATE])
+		return sizeof(__le64);
+
 	if (flags & FSCRYPT_POLICY_FLAG_DIRECT_KEY)
 		return offsetofend(union fscrypt_iv, nonce);
 
@@ -73,7 +77,10 @@ int fscrypt_select_encryption_impl(struct fscrypt_info *ci,
 	unsigned int dun_bytes;
 	struct request_queue **devs;
 	int num_devs;
+	int err = 0;
 	int i;
+	bool mode_requires_inline_crypto =
+		ci->ci_mode == &fscrypt_modes[FSCRYPT_MODE_PRIVATE];
 
 	/* The file must need contents encryption, not filenames encryption */
 	if (!S_ISREG(inode->i_mode))
@@ -85,8 +92,14 @@ int fscrypt_select_encryption_impl(struct fscrypt_info *ci,
 
 	/* The filesystem must be mounted with -o inlinecrypt */
 	if (!sb->s_cop->inline_crypt_enabled ||
-	    !sb->s_cop->inline_crypt_enabled(sb))
+	    !sb->s_cop->inline_crypt_enabled(sb)) {
+		if (mode_requires_inline_crypto) {
+			fscrypt_warn(inode,
+				     "PRIVATE/ICE contents require inline crypto (-o inlinecrypt)");
+			return -EOPNOTSUPP;
+		}
 		return 0;
+	}
 
 	/*
 	 * When a page contains multiple logically contiguous filesystem blocks,
@@ -126,14 +139,20 @@ int fscrypt_select_encryption_impl(struct fscrypt_info *ci,
 							   crypto_mode,
 							   dun_bytes,
 							   sb->s_blocksize,
-							   is_hw_wrapped_key))
+							   is_hw_wrapped_key)) {
+			if (mode_requires_inline_crypto) {
+				fscrypt_warn(inode,
+					     "No compatible inline crypto device for PRIVATE/ICE contents");
+				err = -EOPNOTSUPP;
+			}
 			goto out_free_devs;
+		}
 	}
 
 	ci->ci_inlinecrypt = true;
 out_free_devs:
 	kfree(devs);
-	return 0;
+	return err;
 }
 
 int fscrypt_prepare_inline_crypt_key(struct fscrypt_prepared_key *prep_key,

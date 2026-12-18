@@ -47,6 +47,14 @@ struct fscrypt_mode fscrypt_modes[] = {
 		.ivsize = 32,
 		.blk_crypto_mode = BLK_ENCRYPTION_MODE_ADIANTUM,
 	},
+	[FSCRYPT_MODE_PRIVATE] = {
+		.friendly_name = "AES-256-XTS (private/ICE)",
+		/* Legacy PRIVATE files must be processed by blk-crypto. */
+		.cipher_str = NULL,
+		.keysize = 64,
+		.ivsize = 16,
+		.blk_crypto_mode = BLK_ENCRYPTION_MODE_AES_256_XTS,
+	},
 };
 
 static DEFINE_MUTEX(fscrypt_mode_key_setup_mutex);
@@ -129,6 +137,9 @@ int fscrypt_prepare_key(struct fscrypt_prepared_key *prep_key,
 		return fscrypt_prepare_inline_crypt_key(prep_key,
 				raw_key, raw_key_size, is_hw_wrapped, ci);
 
+	if (!ci->ci_mode->cipher_str)
+		return -EOPNOTSUPP;
+
 	if (WARN_ON(is_hw_wrapped || raw_key_size != ci->ci_mode->keysize))
 		return -EINVAL;
 
@@ -175,7 +186,7 @@ static int setup_per_mode_enc_key(struct fscrypt_info *ci,
 	unsigned int hkdf_infolen = 0;
 	int err;
 
-	if (WARN_ON(mode_num > FSCRYPT_MODE_MAX))
+	if (WARN_ON(mode_num > FSCRYPT_MODE_MAX_PER_MODE_KEY))
 		return -EINVAL;
 
 	prep_key = &keys[mode_num];
@@ -198,7 +209,7 @@ static int setup_per_mode_enc_key(struct fscrypt_info *ci,
 			err = -EINVAL;
 			goto out_unlock;
 		}
-		for (i = 0; i <= FSCRYPT_MODE_MAX; i++) {
+		for (i = 0; i <= FSCRYPT_MODE_MAX_PER_MODE_KEY; i++) {
 			if (fscrypt_is_key_prepared(&keys[i], ci)) {
 				fscrypt_warn(ci->ci_inode,
 					     "Each hardware-wrapped key can only be used with one encryption mode");
@@ -396,6 +407,7 @@ static int setup_file_encryption_key(struct fscrypt_info *ci,
 	struct key *key;
 	struct fscrypt_master_key *mk = NULL;
 	struct fscrypt_key_specifier mk_spec;
+	unsigned int min_key_size;
 	int err;
 
 	switch (ci->ci_policy.version) {
@@ -450,13 +462,28 @@ static int setup_file_encryption_key(struct fscrypt_info *ci,
 	 * that required by the encryption mode it will be used for.  For v1
 	 * policies it's also required for the KDF to work at all.
 	 */
-	if (mk->mk_secret.size < ci->ci_mode->keysize) {
+	min_key_size = ci->ci_mode->keysize;
+	if (ci->ci_policy.version == FSCRYPT_POLICY_V1 &&
+	    ci->ci_policy.v1.contents_encryption_mode == FSCRYPT_MODE_PRIVATE)
+		min_key_size = FSCRYPT_MAX_KEY_SIZE;
+	if (mk->mk_secret.size < min_key_size) {
 		fscrypt_warn(NULL,
 			     "key with %s %*phN is too short (got %u bytes, need %u+ bytes)",
 			     master_key_spec_type(&mk_spec),
 			     master_key_spec_len(&mk_spec), (u8 *)&mk_spec.u,
-			     mk->mk_secret.size, ci->ci_mode->keysize);
+			     mk->mk_secret.size, min_key_size);
 		err = -ENOKEY;
+		goto out_release_key;
+	}
+
+	/* The legacy PRIVATE wrapper is an exact 64-byte v0 blob. */
+	if (ci->ci_policy.version == FSCRYPT_POLICY_V1 &&
+	    ci->ci_policy.v1.contents_encryption_mode == FSCRYPT_MODE_PRIVATE &&
+	    mk->mk_secret.is_hw_wrapped &&
+	    mk->mk_secret.size != FSCRYPT_MAX_KEY_SIZE) {
+		fscrypt_warn(ci->ci_inode,
+			     "PRIVATE/ICE requires a 64-byte legacy wrapped key");
+		err = -EINVAL;
 		goto out_release_key;
 	}
 
@@ -466,7 +493,8 @@ static int setup_file_encryption_key(struct fscrypt_info *ci,
 
 	switch (ci->ci_policy.version) {
 	case FSCRYPT_POLICY_V1:
-		err = fscrypt_setup_v1_file_key(ci, mk->mk_secret.raw);
+		err = fscrypt_setup_v1_file_key(ci, mk->mk_secret.raw,
+						mk->mk_secret.is_hw_wrapped);
 		break;
 	case FSCRYPT_POLICY_V2:
 		err = fscrypt_setup_v2_file_key(ci, mk);
