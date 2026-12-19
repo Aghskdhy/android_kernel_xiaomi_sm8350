@@ -77,15 +77,19 @@ to identify which kernel was active or diagnose the failed boots. Termux showed
 root context `u:r:ksu:s0`, while this source has no KernelSU integration. The
 reason for that context is unproven.
 
-The previously generated CI candidate is an AnyKernel3 installer, not a
-standalone `boot.img`: it replaces `Image.gz` and the embedded Surya DTB while
-preserving the installed ramdisk and boot header. It targets the non-slot
-`boot` partition and never writes the separate `dtbo` partition. **That older
-CI ZIP still has the now-removed 2026-12-14 DTBO hash gate**; rebuilding is
-required for the source change to take effect. The artifact passed archive,
-content, and checksum validation, but has not been boot-tested:
-[Actions run 50343591741](https://github.com/Aghskdhy/android_kernel_xiaomi_sm8350/actions/runs/50343591741),
-ZIP SHA-256 `e5cb4c3273fcd33313778de25602373b52a9e873d5858ad533540bf486cf2472`.
+The earlier CI ZIP from [run 50343591741](https://github.com/Aghskdhy/android_kernel_xiaomi_sm8350/actions/runs/50343591741)
+remains an AnyKernel3 installer that replaces `Image.gz` and the embedded
+Surya DTB, preserves the installed ramdisk and boot header, and leaves the
+separate `dtbo` partition untouched. **That old ZIP still has the removed
+2026-12-14 DTBO hash gate** (SHA-256
+`e5cb4c3273fcd33313778de25602373b52a9e873d5858ad533540bf486cf2472`).
+
+A new CI ZIP was rebuilt after removing that gate:
+[Actions run 50479941039](https://github.com/Aghskdhy/android_kernel_xiaomi_sm8350/actions/runs/50479941039),
+[download artifact](https://github.com/Aghskdhy/android_kernel_xiaomi_sm8350/actions/runs/50479941039/artifacts/17307365043).
+Its SHA-256 is `19f30253d3a4886ba7b07a13a635798deec236f59e5786a2278745ba8306a906`.
+It passed archive, content, and checksum validation, but has not been
+boot-tested.
 
 Do not confuse it with older packages. The local-only
 `artifacts/AnyKernel3-surya-5.4.302-lineage-22.2.zip` has SHA-256

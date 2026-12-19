@@ -18,13 +18,12 @@ verifies the packaged DTB hash and aborts if it cannot extract the existing
 header-v2 boot image's embedded DTB. DTBO is never flashed, and the source no
 longer pins installation to the audited LineageOS 22.2 2026-12-14 DTBO hash.
 That build's selector metadata matches the custom DTB, but overlays from other
-ROM builds and the custom DTB have not been runtime-validated. The previous CI
-ZIP still contains the old hash gate and must be rebuilt for this source change
-to take effect. The old `Image.gz` predates the SDE source patch and
-module-signature config change. Latest Actions run
-`50343591741` compiled `Image.gz` and DTBs from the updated source, passed package
-and checksum validation, and uploaded a fresh ZIP plus sidecar. This is a build
-artifact only, not a boot test; its device compatibility remains unproven.
+ROM builds and the custom DTB have not been runtime-validated. The earlier CI
+ZIP from run `50343591741` still contains the old hash gate. New Actions run
+`50479941039` rebuilt the package after the gate was removed; it passed package
+and checksum validation but is still only a build artifact, not a boot test.
+The old `Image.gz` predates the SDE source patch and module-signature config
+change. Device compatibility remains unproven.
 
 - Previous staged kernel-only artifact (superseded; do not treat as a fix):
   `artifacts/AnyKernel3-surya-5.4.302-lineage-22.2.zip`
@@ -36,14 +35,16 @@ artifact only, not a boot test; its device compatibility remains unproven.
   `43f974ea240e841f08439c68b16727e868ce04cb6cdee2d3a6fe28c4303186a3`
 - Local builder output target (no fresh ZIP is present at this path):
   `artifacts/AnyKernel3-surya-5.4.302-lineage-22.2-dtb-candidate.zip`
-- Latest fresh CI artifact: [Actions run `50343591741`](https://github.com/Aghskdhy/android_kernel_xiaomi_sm8350/actions/runs/50343591741), artifact
-  `AnyKernel3-Surya-147d235b2cecbca127f95fc7dfee6e51cae5b5c0`. The CI summary
-  reports ZIP SHA-256
-  `e5cb4c3273fcd33313778de25602373b52a9e873d5858ad533540bf486cf2472`, kernel
-  image SHA-256 `3fd7427e30880d3538662ad2ec86c3ed745bbb0a98423c6ad48ed1e0d67d9644`,
-  and Surya DTB SHA-256
+- Latest CI artifact: [Actions run `50479941039`](https://github.com/Aghskdhy/android_kernel_xiaomi_sm8350/actions/runs/50479941039),
+  [download ZIP](https://github.com/Aghskdhy/android_kernel_xiaomi_sm8350/actions/runs/50479941039/artifacts/17307365043), artifact
+  `AnyKernel3-Surya-3fd18459a2c2ce77f54f4515cadd2af7cc1e3bb4`. ZIP SHA-256 is
+  `19f30253d3a4886ba7b07a13a635798deec236f59e5786a2278745ba8306a906`; CI
+  reports `Image.gz` SHA-256
+  `0dd541a706ada119705d961150c8d14d80f1b088d3b38a8213f547d862d3f2e1` and
+  Surya DTB SHA-256
   `70cdedbc96c5f0b83e4bcf95209db4bde87a537118d800aa6e212c2e435cb3cd`.
-  This is a CI build artifact, not a verified device boot.
+  This build no longer pins installation to one LineageOS DTBO hash. It is a CI
+  build artifact, not a verified device boot.
 
 No successful device boot has been confirmed, and the exact ZIP used for the
 reported loop has not been tied to a checksum. The candidate is not a confirmed
@@ -193,19 +194,24 @@ must not be described as a complete module/DTBO/ramdisk-matched ROM boot image.
   `eae25809c39a38597b1c799abf71b9f3a4eb41893b6a21ba309e63ae4dccbca7`. The
   exact ZIP used in the reported loops is still unknown, so I cannot rule out
   whether this older archive was involved.
-- Latest Actions run `50343591741` for commit
-  `147d235b2cecbca127f95fc7dfee6e51cae5b5c0` completed the kernel/DTB build,
+- Earlier Actions run `50343591741` for commit
+  `147d235b2cecbca127f95fc7dfee6e51cae5b5c0` succeeded and uploaded the previous
+  ZIP, which still has the 2026-12-14 DTBO hash gate. Its ZIP SHA-256 is
+  `e5cb4c3273fcd33313778de25602373b52a9e873d5858ad533540bf486cf2472`.
+- Current Actions run `50479941039` for commit
+  `3fd18459a2c2ce77f54f4515cadd2af7cc1e3bb4` completed the kernel/DTB build,
   package validation, integrity checks, checksum-sidecar check, summary, cache
-  save, and artifact upload. The CI summary reports ZIP SHA-256
-  `e5cb4c3273fcd33313778de25602373b52a9e873d5858ad533540bf486cf2472` and
-  `Image.gz` SHA-256 `3fd7427e30880d3538662ad2ec86c3ed745bbb0a98423c6ad48ed1e0d67d9644`.
-  Listed files: `Image.gz`, `dtb`, `anykernel.sh`, `package-info.txt`, the
-  AnyKernel updater/META-INF files, `LICENSE`, and bundled tools. The workflow
-  re-opened the ZIP, passed `testzip()`, checked required entries, rejected
-  `.ko`/`.dtbo`, and confirmed the sidecar hash. GitHub's uploaded-artifact size
-  was `19,488,217` bytes. Downloading the binary into this workspace still fails
-  at the sandbox's external artifact-storage redirect, but its hash and member
-  list are available in the run annotation.
+  save, and artifact upload after removal of the build-specific gate. The CI
+  summary reports ZIP SHA-256
+  `19f30253d3a4886ba7b07a13a635798deec236f59e5786a2278745ba8306a906`,
+  `Image.gz` SHA-256
+  `0dd541a706ada119705d961150c8d14d80f1b088d3b38a8213f547d862d3f2e1`, and
+  Surya DTB SHA-256
+  `70cdedbc96c5f0b83e4bcf95209db4bde87a537118d800aa6e212c2e435cb3cd`. The
+  artifact contains `Image.gz`, `dtb`, `anykernel.sh`, `package-info.txt`, the
+  AnyKernel updater/META-INF files, `LICENSE`, and bundled tools; GitHub reports
+  `19,490,786` bytes. CI archive validation and the checksum sidecar passed.
+  This artifact has not been boot-tested.
 - `olddefconfig` warns that `IOMMU_DEBUGFS` is selected while the official
   `vendor/debugfs.config` leaves `DEBUG_FS=n`; this did not stop the build.
 - Earlier local `Image.gz` SHA-256 (not the Actions build):
