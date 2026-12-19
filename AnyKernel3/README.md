@@ -88,8 +88,9 @@ A new CI ZIP was rebuilt after removing that gate:
 [Actions run 50479941039](https://github.com/Aghskdhy/android_kernel_xiaomi_sm8350/actions/runs/50479941039),
 [download artifact](https://github.com/Aghskdhy/android_kernel_xiaomi_sm8350/actions/runs/50479941039/artifacts/17307365043).
 Its SHA-256 is `19f30253d3a4886ba7b07a13a635798deec236f59e5786a2278745ba8306a906`.
-It passed archive, content, and checksum validation, but has not been
-boot-tested.
+It passed archive, content, and checksum validation; CI did not test device boot.
+The user later reported testing a 5.4.302 package and seeing five logo-to-reboot
+cycles with no pstore/log. The exact ZIP hash used in that test is unconfirmed.
 
 Do not confuse it with older packages. The local-only
 `artifacts/AnyKernel3-surya-5.4.302-lineage-22.2.zip` has SHA-256
@@ -150,11 +151,11 @@ manual netmgrd rules use `modprobe`; `rmnet_shs` and `rmnet_offload` depend on
 being present. KernelSU support was not found in this kernel source; replacing
 the kernel would not be expected to preserve KernelSU root.
 
-The user reports a reboot loop on a 5.4.302 device test, but the exact ZIP
-hash used is not known and no successful boot has been confirmed. Treat the
-archive as an assembled build artifact, not a validated daily-use package. The
-older 4.14.356 diagnostic ZIP in `test-artifacts/` remains withdrawn and must
-not be reused.
+The user reports five logo-to-reboot cycles on a 5.4.302 device test with no
+pstore/log. The exact ZIP hash used is not known, and no successful boot has
+been confirmed. Treat the archive as an assembled build artifact, not a
+validated daily-use package. The older 4.14.356 diagnostic ZIP in
+`test-artifacts/` remains withdrawn and must not be reused.
 
 Persistent function tracing is compiled in but remains off until requested,
 since recording every function call is highly intrusive. With root and debugfs

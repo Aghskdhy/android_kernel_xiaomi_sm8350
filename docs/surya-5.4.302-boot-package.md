@@ -20,10 +20,11 @@ longer pins installation to the audited LineageOS 22.2 2026-12-14 DTBO hash.
 That build's selector metadata matches the custom DTB, but overlays from other
 ROM builds and the custom DTB have not been runtime-validated. The earlier CI
 ZIP from run `50343591741` still contains the old hash gate. New Actions run
-`50479941039` rebuilt the package after the gate was removed; it passed package
-and checksum validation but is still only a build artifact, not a boot test.
-The old `Image.gz` predates the SDE source patch and module-signature config
-change. Device compatibility remains unproven.
+`50479941039` rebuilt the package after the gate was removed and passed package
+and checksum validation; CI did not boot it. The user later reported testing a
+5.4.302 package and seeing five logo-to-reboot cycles without pstore/log. The
+exact ZIP hash used in that test is unconfirmed. No successful boot is
+established, and device compatibility remains unproven.
 
 - Previous staged kernel-only artifact (superseded; do not treat as a fix):
   `artifacts/AnyKernel3-surya-5.4.302-lineage-22.2.zip`
@@ -210,8 +211,9 @@ must not be described as a complete module/DTBO/ramdisk-matched ROM boot image.
   `70cdedbc96c5f0b83e4bcf95209db4bde87a537118d800aa6e212c2e435cb3cd`. The
   artifact contains `Image.gz`, `dtb`, `anykernel.sh`, `package-info.txt`, the
   AnyKernel updater/META-INF files, `LICENSE`, and bundled tools; GitHub reports
-  `19,490,786` bytes. CI archive validation and the checksum sidecar passed.
-  This artifact has not been boot-tested.
+  `19,490,786` bytes. CI archive validation and the checksum sidecar passed;
+  the CI job did not boot-test it. The user's five-loop report is not tied to a
+  specific ZIP hash.
 - `olddefconfig` warns that `IOMMU_DEBUGFS` is selected while the official
   `vendor/debugfs.config` leaves `DEBUG_FS=n`; this did not stop the build.
 - Earlier local `Image.gz` SHA-256 (not the Actions build):
@@ -229,10 +231,8 @@ must not be described as a complete module/DTBO/ramdisk-matched ROM boot image.
   bundled-Clang toolchain in `package-info.txt` instead of mislabeling it as
   the historical LineageOS Clang build. YAML, shell-block, merge-fragment, and
   synthetic archive/checksum tests pass. The latest successful CI run exposed
-  the archive hash and file list in a check annotation. The package has not been
-  flashed or boot-tested; this remains an unverified boot candidate.
-- The user reports a logo-to-reboot loop on a 5.4.302 Surya test and five
-  repeated loops. Termux showed root access, but pstore was not available in
-  the reported checks and there were no `ramoops`/`pstore` matches in current
-  `dmesg`. The exact ZIP hash used in that test is not confirmed; no successful
-  boot is claimed.
+  the archive hash and file list in a check annotation; CI did not flash or boot
+  the device.
+- The user reports testing a 5.4.302 Surya package and seeing five
+  logo-to-reboot cycles. Pstore/log was unavailable, and no successful boot is
+  reported. The exact ZIP hash used in that test is not confirmed.
