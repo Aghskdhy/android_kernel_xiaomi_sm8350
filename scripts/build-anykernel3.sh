@@ -238,7 +238,7 @@ cp -a -- "$ak_dir/." "$work_dir/"
 cp -- "$kernel_image" "$work_dir/Image.gz"
 cp -- "$surya_dtb" "$work_dir/dtb"
 # The kernel port is built with this Surya-specific DTB. Keep the separate
-# DTBO partition untouched, and have the installer refuse un-audited DTBOs.
+# DTBO partition untouched without pinning the installer to one ROM build.
 
 python3 - "$work_dir/anykernel.sh" "$kernel_release" "$surya_dtb_sha" <<'PY'
 from pathlib import Path
@@ -312,15 +312,12 @@ The installer checks the packaged DTB SHA-256 ($surya_dtb_sha), unpacks the
 existing header-v2 boot image, and aborts unless an embedded DTB section was
 extracted. It then repacks Image.gz and the newly built Surya DTB while
 preserving the installed ramdisk and boot-header fields. It does not flash
-DTBO or install kernel modules. Before writing the boot image, the installer
-requires the separate DTBO partition to match the audited official LineageOS
-22.2 2026-12-14 image exactly:
-  SHA-256: a1f93d2abd0ded5fafb73a3109c3544caf604751cffda63336c3213fffc3cfb4
-The stock DTBO table has one ID 0 / revision 0 entry compatible with
-qcom,sdmmagpie; the packaged Surya DTB carries qcom,board-id <0 0> and
-qcom,msm-id <365 0>. This is a metadata-level match only; the overlay has not
-been applied to this DTB in a runtime test. If the device DTBO hash differs,
-the installer aborts rather than mixing an un-audited pair.
+DTBO or install kernel modules, and it does not pin installation to a particular
+LineageOS build or DTBO hash. The 2026-12-14 stock DTBO table has one ID 0 /
+revision 0 entry compatible with qcom,sdmmagpie; the packaged Surya DTB carries
+qcom,board-id <0 0> and qcom,msm-id <365 0>. That is only a metadata-level match
+for the audited DTBO; overlays from the device's installed ROM have not been
+validated against this custom DTB, so boot compatibility is not established.
 
 Prior module build audit (not run by this packaging script): the aggregate
 Image.gz/dtbs/modules build passed MODPOST and produced 189 unsigned .ko files.

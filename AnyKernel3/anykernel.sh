@@ -39,20 +39,8 @@ if [ "$dtb_checksum" != "$EXPECTED_DTB_SHA256" ]; then
   abort "Packaged DTB checksum is not the audited Surya DTB; refusing to write boot.";
 fi;
 
-# This candidate replaces the boot image's embedded DTB but deliberately does
-# not flash DTBO. Proceed only with the exact, audited LineageOS 22.2
-# 2026-12-14 DTBO image whose selector metadata was checked against this DTB.
-DTBO_BLOCK=/dev/block/bootdevice/by-name/dtbo;
-EXPECTED_DTBO_SHA256=a1f93d2abd0ded5fafb73a3109c3544caf604751cffda63336c3213fffc3cfb4;
-if [ ! -r "$DTBO_BLOCK" ]; then
-  abort "Cannot read the DTBO partition; refusing to replace boot DTB.";
-fi;
-dtbo_checksum=$("$BIN/busybox" sha256sum "$DTBO_BLOCK" 2>/dev/null) ||
-  abort "Cannot verify DTBO partition checksum; refusing to replace boot DTB.";
-dtbo_checksum=${dtbo_checksum%% *};
-if [ "$dtbo_checksum" != "$EXPECTED_DTBO_SHA256" ]; then
-  abort "DTBO does not match audited LineageOS 22.2 2026-12-14 image; refusing to install.";
-fi;
+# Leave the separate DTBO partition untouched. Do not pin this installer to
+# a particular LineageOS build; DTB/DTBO compatibility remains unvalidated.
 
 dump_boot;
 # Surya's official boot image uses Android header v2 with an embedded DTB.

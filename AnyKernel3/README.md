@@ -15,11 +15,9 @@ family. The AnyKernel3 framework and binary tools are vendored from
   unless it can extract the existing header-v2 boot image's standalone DTB
   component, so it cannot silently fall back to a kernel-only repack.
 - Leaves the separate `dtbo` partition untouched and does not install kernel
-  modules. Before changing `boot`, the installer checks that the device DTBO
-  partition SHA-256 matches the audited LineageOS 22.2 2026-12-14 image
-  (`a1f93d2abd0ded5fafb73a3109c3544caf604751cffda63336c3213fffc3cfb4`), then
-  aborts on any mismatch. The DTB/DTBO selector metadata matches, but a device
-  boot test and full overlay-application validation have not been performed.
+  modules. The installer is not pinned to a particular LineageOS build or DTBO
+  hash. The 2026-12-14 DTB/DTBO selector metadata match is only a static audit;
+  compatibility with other installed DTBO images and device boot are untested.
 
 The device check accepts `surya` and `karna`, matching the device tree's OTA
 assert list. Do not bypass the check on another device. Creating this zip only
@@ -53,12 +51,12 @@ scripts/build-anykernel3.sh /path/to/kernel-out /path/to/output.zip
 The script validates the 5.4.302 release, boot-critical config, pstore/ramoops
 settings and reservation, gzip payload, and built Surya DTB, then assembles a
 temporary package and writes a SHA-256 sidecar. The ZIP carries the custom base
-DTB as `dtb`; the installer does not
-ship or write a DTBO, and refuses to proceed unless the device has the exact
-audited 2026-12-14 DTBO hash. This is a safer pairing check, not a boot
-validation: the overlay has not been applied to the custom DTB on-device. The
-script records these conditions in `package-info.txt`. The README is for
-developers and is not included in the installer ZIP.
+DTB as `dtb`; the installer does not ship or write a DTBO and does not require
+a particular LineageOS build or DTBO hash. The 2026-12-14 selector audit is
+static only; it does not validate overlays from other ROM builds or prove the
+custom DTB boots on-device. The script records these conditions in
+`package-info.txt`. The README is for developers and is not included in the
+installer ZIP.
 
 ## Kernel logging and diagnostics
 
@@ -73,23 +71,31 @@ these kernel logs.
 The DTB source defines a 4 MiB ramoops area: 2 MiB for four 512 KiB dmesg
 records, 512 KiB for kernel console output, 1 MiB for pmsg, and 512 KiB for
 persistent ftrace. This is only a build-time declaration. After the user's
-reported reboot loops, Termux showed pstore mounted but empty and no
-`ramoops`/`pstore` lines in the current `dmesg`. Its root context was
-`u:r:ksu:s0`, while this source has no KernelSU integration, so that session was
-likely on a restored/other kernel unless separately patched. This rules out a
-Termux permission/mount problem, but does not diagnose the failed candidate's
-ramoops state or prove its reserved RAM survived reset. No crash log is
-available.
+reported reboot loops, pstore was not available in the reported checks and no
+`ramoops`/`pstore` lines appeared in the current `dmesg`; there is no crash log
+to identify which kernel was active or diagnose the failed boots. Termux showed
+root context `u:r:ksu:s0`, while this source has no KernelSU integration. The
+reason for that context is unproven.
 
-The current candidate is an AnyKernel3 installer, not a standalone `boot.img`:
-it replaces `Image.gz` and the embedded Surya DTB while preserving the installed
-ramdisk and boot header. It targets the non-slot `boot` partition and never
-writes the separate `dtbo` partition; the installer checks that its SHA-256
-equals the audited official 2026-12-14 image first. The tracked kernel-only ZIP
-predates this candidate and remains unchanged. The user has reported a boot
-loop, but the exact ZIP hash used for that test has not been confirmed. No
-successful boot has been verified; neither package is a confirmed working boot
-image.
+The previously generated CI candidate is an AnyKernel3 installer, not a
+standalone `boot.img`: it replaces `Image.gz` and the embedded Surya DTB while
+preserving the installed ramdisk and boot header. It targets the non-slot
+`boot` partition and never writes the separate `dtbo` partition. **That older
+CI ZIP still has the now-removed 2026-12-14 DTBO hash gate**; rebuilding is
+required for the source change to take effect. The artifact passed archive,
+content, and checksum validation, but has not been boot-tested:
+[Actions run 50343591741](https://github.com/Aghskdhy/android_kernel_xiaomi_sm8350/actions/runs/50343591741),
+ZIP SHA-256 `e5cb4c3273fcd33313778de25602373b52a9e873d5858ad533540bf486cf2472`.
+
+Do not confuse it with older packages. The local-only
+`artifacts/AnyKernel3-surya-5.4.302-lineage-22.2.zip` has SHA-256
+`ffe5b210dfcad27e6cb4d898d62d9cf7575c3c424f751f0be701a20a1c6f75b5` and
+contains `Image.gz` but no DTB. The tracked `test-artifacts/AnyKernel3-surya.zip`
+has SHA-256 `eae25809c39a38597b1c799abf71b9f3a4eb41893b6a21ba309e63ae4dccbca7`
+and contains both `Image.gz` and `dtb`, but its installer predates the current
+packaged-DTB checksum and embedded-DTB extraction checks. The exact ZIP used in
+the reported loops is still unknown, so neither older package can be tied to
+that test. No successful on-device boot has been verified.
 
 The package follows the official LineageOS 22.2 device-tree `BoardConfig.mk` at
 commit `e5a8a8a42c95d8ad588f261bdc9d60c75ca3b3fd`: `Image.gz`, DTB included in

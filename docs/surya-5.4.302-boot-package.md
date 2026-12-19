@@ -4,25 +4,24 @@
 
 The user reports that a **5.4.302 Surya test reaches the logo and then reboots
 repeatedly**, five times. Termux later showed root via KernelSU
-(`context=u:r:ksu:s0`), with pstore mounted but empty and no
-`ramoops`/`pstore` lines in the current `dmesg`. This rules out a Termux
-permission/mount problem, but the local 5.4.302 source has no KernelSU
-integration; unless the image was separately patched, the Termux session was
-likely on a restored/other kernel, not the failed candidate. Its empty pstore
-therefore does not diagnose the failed boots. The root cause remains unknown.
+(`context=u:r:ksu:s0`), but pstore was not available in the reported checks and
+there were no `ramoops`/`pstore` lines in the current `dmesg`. These observations
+do not identify which kernel was active during those checks or diagnose the
+failed boots. The root cause remains unknown.
 
 A concrete packaging mismatch was found: the port builds a Surya-specific
 `sdmmagpie-surya.dtb`, but the older staged AnyKernel ZIP carried only
 `Image.gz`. A DTB candidate was assembled with that `Image.gz` and the custom
 DTB, but it reuses the old kernel payload, is not confirmed as the ZIP used in
-the user's test, and is not a confirmed fix. The current installer source now
-also verifies the packaged DTB hash and aborts if it cannot extract the official
-header-v2 boot image's embedded DTB; these latest safeguards are **not** in the
-previously assembled ZIP. DTBO is never flashed; the installer refuses to write
-`boot` unless the DTBO partition matches the audited LineageOS 22.2 2026-12-14
-image. Selector metadata matches, but the overlay has not been applied to the
-custom DTB on-device or fully runtime-validated. The old `Image.gz` predates the
-SDE source patch and module-signature config change. Latest Actions run
+the user's test, and is not a confirmed fix. The current installer source
+verifies the packaged DTB hash and aborts if it cannot extract the existing
+header-v2 boot image's embedded DTB. DTBO is never flashed, and the source no
+longer pins installation to the audited LineageOS 22.2 2026-12-14 DTBO hash.
+That build's selector metadata matches the custom DTB, but overlays from other
+ROM builds and the custom DTB have not been runtime-validated. The previous CI
+ZIP still contains the old hash gate and must be rebuilt for this source change
+to take effect. The old `Image.gz` predates the SDE source patch and
+module-signature config change. Latest Actions run
 `50343591741` compiled `Image.gz` and DTBs from the updated source, passed package
 and checksum validation, and uploaded a fresh ZIP plus sidecar. This is a build
 artifact only, not a boot test; its device compatibility remains unproven.
@@ -48,8 +47,9 @@ artifact only, not a boot test; its device compatibility remains unproven.
 
 No successful device boot has been confirmed, and the exact ZIP used for the
 reported loop has not been tied to a checksum. The candidate is not a confirmed
-fix. Do not reuse the withdrawn 4.14.356 ZIP. Termux reported pstore mounted but
-empty after the loops, so there is no pstore record available from that check.
+fix. Do not reuse the withdrawn 4.14.356 ZIP. Pstore was not available in the
+reported checks, so there is no pstore record to identify a crash or active
+kernel.
 
 ## Device-tree boot settings used
 
@@ -68,12 +68,13 @@ The previous DTB candidate carried `Image.gz` and the built
 `sdmmagpie-surya.dtb` (named `dtb` for AnyKernel3). The current installer source
 is intended to repack the existing boot image while preserving its header and
 ramdisk, replacing the embedded DTB, then write
-`/dev/block/bootdevice/by-name/boot` (`IS_SLOT_DEVICE=0`). It now aborts before
-writing if the extracted boot image has no standalone DTB component. It does not
-include or flash `dtbo.img`; DTBO remains a separate partition. The installer
-requires that partition to match the audited official 2026-12-14 image exactly
-(SHA-256 `a1f93d2abd0ded5fafb73a3109c3544caf604751cffda63336c3213fffc3cfb4`)
-and aborts otherwise.
+`/dev/block/bootdevice/by-name/boot` (`IS_SLOT_DEVICE=0`). It aborts before
+writing if the extracted boot image has no standalone DTB component. It does
+not include or flash `dtbo.img`; DTBO remains a separate partition, with no
+LineageOS-build-specific hash gate. The audited 2026-12-14 DTBO has SHA-256
+`a1f93d2abd0ded5fafb73a3109c3544caf604751cffda63336c3213fffc3cfb4`, but that
+is only one inspected image and does not establish compatibility with other
+DTBO versions or prove the custom DTB/DTBO pair boots.
 
 The custom base DTB root reports `qcom,sdmmagpie`, MSM ID 365, and board ID
 `0,0`. The single audited DTBO entry reports ID/revision `0,0` and includes
@@ -187,8 +188,11 @@ must not be described as a complete module/DTBO/ramdisk-matched ROM boot image.
   annotation said the DTB root compatible check did not identify Surya/SDM
   Magpie. The builder now parses FDT structure and root properties directly
   instead of matching decompiled DTS text. This parser passed an offline package
-  smoke test using the DTB from the older 5.4 test artifact; that artifact was
-  not flashed or treated as a candidate.
+  smoke test using only the DTB extracted from the older 5.4 test artifact; I
+  did not flash that archive. Its SHA-256 is
+  `eae25809c39a38597b1c799abf71b9f3a4eb41893b6a21ba309e63ae4dccbca7`. The
+  exact ZIP used in the reported loops is still unknown, so I cannot rule out
+  whether this older archive was involved.
 - Latest Actions run `50343591741` for commit
   `147d235b2cecbca127f95fc7dfee6e51cae5b5c0` completed the kernel/DTB build,
   package validation, integrity checks, checksum-sidecar check, summary, cache
@@ -222,6 +226,7 @@ must not be described as a complete module/DTBO/ramdisk-matched ROM boot image.
   the archive hash and file list in a check annotation. The package has not been
   flashed or boot-tested; this remains an unverified boot candidate.
 - The user reports a logo-to-reboot loop on a 5.4.302 Surya test and five
-  repeated loops. Termux showed root access, pstore mounted read-write but
-  empty, and no `ramoops`/`pstore` matches in current `dmesg`. The exact ZIP hash
-  used in that test is not confirmed; no successful boot is claimed.
+  repeated loops. Termux showed root access, but pstore was not available in
+  the reported checks and there were no `ramoops`/`pstore` matches in current
+  `dmesg`. The exact ZIP hash used in that test is not confirmed; no successful
+  boot is claimed.
