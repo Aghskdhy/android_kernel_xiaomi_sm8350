@@ -143,12 +143,12 @@ jobs:
               entries = package.namelist()
               if package.testzip() is not None:
                   raise SystemExit('ZIP integrity check failed')
-              required = {'Image.gz', 'dtb', 'anykernel.sh', 'tools/ak3-core.sh', 'tools/magiskboot', 'package-info.txt'}
+              required = {'Image.gz', 'anykernel.sh', 'tools/ak3-core.sh', 'tools/magiskboot', 'package-info.txt'}
               if not required.issubset(entries):
                   raise SystemExit(f'Missing required ZIP entries: {sorted(required - set(entries))}')
-              forbidden = [name for name in entries if name.endswith(('.ko', '.dtbo'))]
+              forbidden = [name for name in entries if name in {'dtb', 'dtb.img', 'Image.gz-dtb'} or name.endswith(('.ko', '.dtb', '.dtbo'))]
               if forbidden:
-                  raise SystemExit(f'Unreviewed module/DTBO payload in ZIP: {forbidden}')
+                  raise SystemExit(f'Unexpected DTB/module/DTBO payload in kernel-only ZIP: {forbidden}')
               info = package.read('package-info.txt').decode('utf-8', errors='replace')
 
           sha256 = hashlib.sha256(archive.read_bytes()).hexdigest()
@@ -157,7 +157,7 @@ jobs:
               raise SystemExit('ZIP SHA-256 sidecar does not match the archive')
           metadata_prefixes = (
               'Kernel release:', 'Kernel source base commit:', 'Kernel source tree status at packaging time:',
-              'Compiler:', 'Cross-toolchain:', 'Kernel config:', 'SHA-256 Image.gz:', 'SHA-256 packaged Surya DTB:',
+              'Compiler:', 'Cross-toolchain:', 'Kernel config:', 'SHA-256 Image.gz:', 'SHA-256 built Surya DTB (not packaged):',
           )
           metadata = [line for line in info.splitlines() if line.startswith(metadata_prefixes)]
           files = [name for name in entries if not name.endswith('/')]

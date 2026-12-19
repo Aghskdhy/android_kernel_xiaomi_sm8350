@@ -8,7 +8,7 @@ repo_root=$(cd -- "$script_dir/.." && pwd)
 ak_dir="$repo_root/AnyKernel3"
 
 kernel_out=${1:-${KERNEL_OUT:-}}
-output_zip=${2:-${OUTPUT_ZIP:-"$repo_root/artifacts/AnyKernel3-surya-5.4.302-lineage-22.2-dtb-candidate.zip"}}
+output_zip=${2:-${OUTPUT_ZIP:-"$repo_root/artifacts/AnyKernel3-surya-5.4.302-lineage-22.2-kernel-only.zip"}}
 
 if [[ -z "$kernel_out" ]]; then
 	echo "Usage: $0 <kernel-out-dir> [output.zip]" >&2
@@ -236,11 +236,9 @@ trap cleanup EXIT
 
 cp -a -- "$ak_dir/." "$work_dir/"
 cp -- "$kernel_image" "$work_dir/Image.gz"
-cp -- "$surya_dtb" "$work_dir/dtb"
-# The kernel port is built with this Surya-specific DTB. Keep the separate
-# DTBO partition untouched without pinning the installer to one ROM build.
-
-python3 - "$work_dir/anykernel.sh" "$kernel_release" "$surya_dtb_sha" <<'PY'
+# Deliberately omit a packaged DTB so AnyKernel retains the one extracted from
+# the installed boot image, paired with that device's separate DTBO.
+python3 - "$work_dir/anykernel.sh" "$kernel_release" <<'PY'
 from pathlib import Path
 import re
 import sys
@@ -249,20 +247,13 @@ path = Path(sys.argv[1])
 text = path.read_text()
 text, label_count = re.subn(
     r"^kernel\.string=.*$",
-    f"kernel.string=Surya/Karna {sys.argv[2]} kernel + DTB candidate (LineageOS 22.2)",
+    f"kernel.string=Surya/Karna {sys.argv[2]} kernel-only (preserve installed DTB)",
     text,
     count=1,
     flags=re.MULTILINE,
 )
-text, dtb_count = re.subn(
-    r"^EXPECTED_DTB_SHA256=.*$",
-    f"EXPECTED_DTB_SHA256={sys.argv[3]}",
-    text,
-    count=1,
-    flags=re.MULTILINE,
-)
-if label_count != 1 or dtb_count != 1:
-    raise SystemExit("Could not set the package label and DTB checksum in anykernel.sh")
+if label_count != 1:
+    raise SystemExit("Could not set the kernel-only package label in anykernel.sh")
 path.write_text(text)
 PY
 
@@ -308,16 +299,14 @@ LineageOS/android_device_xiaomi_surya, branch lineage-22.2:
   BOARD_DTBOIMG_PARTITION_SIZE: 25165824
 
 Installer target: /dev/block/bootdevice/by-name/boot (non-slot); device check: surya/karna.
-The installer checks the packaged DTB SHA-256 ($surya_dtb_sha), unpacks the
-existing header-v2 boot image, and aborts unless an embedded DTB section was
-extracted. It then repacks Image.gz and the newly built Surya DTB while
-preserving the installed ramdisk and boot-header fields. It does not flash
-DTBO or install kernel modules, and it does not pin installation to a particular
-LineageOS build or DTBO hash. The 2026-12-14 stock DTBO table has one ID 0 /
-revision 0 entry compatible with qcom,sdmmagpie; the packaged Surya DTB carries
-qcom,board-id <0 0> and qcom,msm-id <365 0>. That is only a metadata-level match
-for the audited DTBO; overlays from the device's installed ROM have not been
-validated against this custom DTB, so boot compatibility is not established.
+The installer unpacks the existing header-v2 boot image, requires an extracted
+embedded DTB, and replaces only Image.gz while preserving that installed DTB,
+ramdisk, and boot-header fields. The package does not include a DTB or flash the
+separate DTBO partition. It is not pinned to a particular LineageOS build or
+DTBO hash. This keeps the installed boot DTB/DTBO pair together; compatibility
+of the 5.4.302 kernel with that pair and the installed vendor modules remains
+unverified. The build-tree Surya DTB is validated during packaging but is not
+included in this kernel-only ZIP (SHA-256: $surya_dtb_sha).
 
 Prior module build audit (not run by this packaging script): the aggregate
 Image.gz/dtbs/modules build passed MODPOST and produced 189 unsigned .ko files.
@@ -343,12 +332,13 @@ Compatibility with the modules already on a device is unverified. KernelSU
 support was not found in this kernel source.
 
 SHA-256 Image.gz: $kernel_image_sha
-SHA-256 packaged Surya DTB: $surya_dtb_sha
+SHA-256 built Surya DTB (not packaged): $surya_dtb_sha
 
 Status: package validation only; no successful device boot has been verified.
-The user reports a reboot loop on a 5.4.302 test, but the exact ZIP hash is not
-confirmed. Compatibility with the current ramdisk, vendor modules, and separate
-DTBO has not been established. Do not treat this as validated for daily use.
+The user reports five logo-to-reboot cycles on a 5.4.302 test without pstore/log;
+the exact ZIP hash is not confirmed. Compatibility with the current vendor
+modules and current boot image has not been established. Do not treat this as
+validated for daily use.
 EOF
 
 find "$work_dir" -type f -name '*placeholder' -delete
@@ -359,19 +349,18 @@ find "$work_dir" -depth -type d -empty -delete
 )
 unzip -tq "$tmp_zip"
 entries=$(zipinfo -1 "$tmp_zip")
-for required in Image.gz dtb anykernel.sh tools/ak3-core.sh tools/magiskboot package-info.txt; do
+for required in Image.gz anykernel.sh tools/ak3-core.sh tools/magiskboot package-info.txt; do
 	grep -Fqx "$required" <<<"$entries" || {
 		echo "Package is missing required entry: $required" >&2
 		exit 2
 	}
 done
-if grep -Eq '(^|/)(boot\.img|dtbo(\.img)?|ramdisk(\.cpio.*)?|modules/.*\.ko)$|(^|/)[^/]+\.(dtbo|ko|dtb)$' <<<"$entries"; then
-	echo "Unexpected full boot image, DTBO, ramdisk, alternate DTB, or module payload in package." >&2
+if grep -Eq '(^|/)(boot\.img|dtb(\.img)?|Image\.gz-dtb|dtbo(\.img)?|ramdisk(\.cpio.*)?|modules/.*\.ko)$|(^|/)[^/]+\.(dtbo|ko|dtb)$' <<<"$entries"; then
+	echo "Unexpected boot image, DTB, DTBO, ramdisk, or module payload in kernel-only package." >&2
 	exit 2
 fi
-packaged_dtb_sha=$(unzip -p "$tmp_zip" dtb | sha256sum | awk '{print $1}')
-if [[ "$packaged_dtb_sha" != "$surya_dtb_sha" ]]; then
-	echo "Packaged DTB hash does not match the validated Surya DTB." >&2
+if grep -Eq 'EXPECTED_DTB_SHA256|AKHOME/dtb' "$work_dir/anykernel.sh"; then
+	echo "Installer unexpectedly requires or replaces a packaged DTB." >&2
 	exit 2
 fi
 mv -f -- "$tmp_zip" "$output_zip"

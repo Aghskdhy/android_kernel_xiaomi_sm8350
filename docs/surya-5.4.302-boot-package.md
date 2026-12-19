@@ -9,22 +9,18 @@ there were no `ramoops`/`pstore` lines in the current `dmesg`. These observation
 do not identify which kernel was active during those checks or diagnose the
 failed boots. The root cause remains unknown.
 
-A concrete packaging mismatch was found: the port builds a Surya-specific
-`sdmmagpie-surya.dtb`, but the older staged AnyKernel ZIP carried only
-`Image.gz`. A DTB candidate was assembled with that `Image.gz` and the custom
-DTB, but it reuses the old kernel payload, is not confirmed as the ZIP used in
-the user's test, and is not a confirmed fix. The current installer source
-verifies the packaged DTB hash and aborts if it cannot extract the existing
-header-v2 boot image's embedded DTB. DTBO is never flashed, and the source no
-longer pins installation to the audited LineageOS 22.2 2026-12-14 DTBO hash.
-That build's selector metadata matches the custom DTB, but overlays from other
-ROM builds and the custom DTB have not been runtime-validated. The earlier CI
-ZIP from run `50343591741` still contains the old hash gate. New Actions run
-`50479941039` rebuilt the package after the gate was removed and passed package
-and checksum validation; CI did not boot it. The user later reported testing a
-5.4.302 package and seeing five logo-to-reboot cycles without pstore/log. The
-exact ZIP hash used in that test is unconfirmed. No successful boot is
-established, and device compatibility remains unproven.
+A concrete packaging risk was found: the 5.4.302 package replaced the boot
+image's embedded DTB with a newly built Surya DTB while leaving the device's
+separate DTBO untouched. The custom DTB/DTBO combination was not validated on
+the user's ROM. The current installer source now ships only `Image.gz` and
+preserves the DTB extracted from the installed boot image, along with its
+ramdisk and header; it aborts if that existing DTB cannot be extracted. It
+leaves DTBO untouched and is not pinned to a LineageOS build. This preserves the
+installed DTB/DTBO pairing but does not prove the 5.4.302 kernel is compatible
+with it. The previous CI ZIP from run `50479941039` still contains the custom
+DTB; a fresh CI package is required for this change. The user reports five
+logo-to-reboot cycles without pstore/log; the exact ZIP hash used remains
+unconfirmed. No successful boot is established, and the root cause is unknown.
 
 - Previous staged kernel-only artifact (superseded; do not treat as a fix):
   `artifacts/AnyKernel3-surya-5.4.302-lineage-22.2.zip`
@@ -34,18 +30,17 @@ established, and device compatibility remains unproven.
   package): `out/surya-lineage22.2-5.4.302/AnyKernel3-surya-5.4.302-lineage-22.2-dtb-candidate.zip`
 - Previous candidate SHA-256:
   `43f974ea240e841f08439c68b16727e868ce04cb6cdee2d3a6fe28c4303186a3`
-- Local builder output target (no fresh ZIP is present at this path):
-  `artifacts/AnyKernel3-surya-5.4.302-lineage-22.2-dtb-candidate.zip`
-- Latest CI artifact: [Actions run `50479941039`](https://github.com/Aghskdhy/android_kernel_xiaomi_sm8350/actions/runs/50479941039),
+- Current builder output target:
+  `artifacts/AnyKernel3-surya-5.4.302-lineage-22.2-kernel-only.zip`
+- Previous CI artifact with the custom DTB: [Actions run `50479941039`](https://github.com/Aghskdhy/android_kernel_xiaomi_sm8350/actions/runs/50479941039),
   [download ZIP](https://github.com/Aghskdhy/android_kernel_xiaomi_sm8350/actions/runs/50479941039/artifacts/17307365043), artifact
-  `AnyKernel3-Surya-3fd18459a2c2ce77f54f4515cadd2af7cc1e3bb4`. ZIP SHA-256 is
-  `19f30253d3a4886ba7b07a13a635798deec236f59e5786a2278745ba8306a906`; CI
+  `AnyKernel3-Surya-3fd18459a2c2ce77f54f4515cadd2af7cc1e3bb4`. Its ZIP SHA-256
+  is `19f30253d3a4886ba7b07a13a635798deec236f59e5786a2278745ba8306a906`; CI
   reports `Image.gz` SHA-256
   `0dd541a706ada119705d961150c8d14d80f1b088d3b38a8213f547d862d3f2e1` and
   Surya DTB SHA-256
-  `70cdedbc96c5f0b83e4bcf95209db4bde87a537118d800aa6e212c2e435cb3cd`.
-  This build no longer pins installation to one LineageOS DTBO hash. It is a CI
-  build artifact, not a verified device boot.
+  `70cdedbc96c5f0b83e4bcf95209db4bde87a537118d800aa6e212c2e435cb3cd`. It is
+  not the new kernel-only package and should not be used to evaluate this change.
 
 No successful device boot has been confirmed, and the exact ZIP used for the
 reported loop has not been tied to a checksum. The candidate is not a confirmed
@@ -66,25 +61,24 @@ commit `e5a8a8a42c95d8ad588f261bdc9d60c75ca3b3fd`. Its `BoardConfig.mk` sets:
 - boot partition size `134217728` bytes; DTBO partition size `25165824` bytes
 - kernel config list `surya_defconfig vendor/debugfs.config`
 
-The previous DTB candidate carried `Image.gz` and the built
-`sdmmagpie-surya.dtb` (named `dtb` for AnyKernel3). The current installer source
-is intended to repack the existing boot image while preserving its header and
-ramdisk, replacing the embedded DTB, then write
-`/dev/block/bootdevice/by-name/boot` (`IS_SLOT_DEVICE=0`). It aborts before
-writing if the extracted boot image has no standalone DTB component. It does
-not include or flash `dtbo.img`; DTBO remains a separate partition, with no
-LineageOS-build-specific hash gate. The audited 2026-12-14 DTBO has SHA-256
-`a1f93d2abd0ded5fafb73a3109c3544caf604751cffda63336c3213fffc3cfb4`, but that
-is only one inspected image and does not establish compatibility with other
-DTBO versions or prove the custom DTB/DTBO pair boots.
+The previous DTB candidate carried `Image.gz` and a built
+`sdmmagpie-surya.dtb` as the package's `dtb`. The current installer source
+packages only `Image.gz`; it repacks the existing boot image while preserving
+its header, ramdisk, and extracted embedded DTB, then writes
+`/dev/block/bootdevice/by-name/boot` (`IS_SLOT_DEVICE=0`). It aborts if no
+embedded DTB is extracted and leaves the separate `dtbo` partition untouched.
+There is no LineageOS-build-specific DTBO hash gate. This avoids replacing the
+DTB/DTBO pair with an unvalidated custom combination, but does not prove the
+new kernel works with that pair. If a prior failed flash changed the embedded
+DTB, this package preserves that changed DTB too; restore the ROM's known-good
+boot image first.
 
-The custom base DTB root reports `qcom,sdmmagpie`, MSM ID 365, and board ID
-`0,0`. The single audited DTBO entry reports ID/revision `0,0` and includes
-`qcom,sdmmagpie` in its compatible list. This is a metadata-level selector
-match only; we have not applied the overlay to the custom DTB or tested the pair
-on a device. The earlier staged kernel-only ZIP kept the stock embedded DTB; the
-later DTB candidate was intended as a packaging comparison but is not confirmed
-as the package used in the user's test.
+For the previous custom DTB candidate, the root reports `qcom,sdmmagpie`, MSM
+ID 365, and board ID `0,0`. The single audited DTBO entry reports ID/revision
+`0,0` and includes `qcom,sdmmagpie` in its compatible list. This is only a
+metadata-level selector match; the overlay was not applied to that custom DTB
+or tested on-device. The current kernel-only package does not ship that DTB.
+The exact ZIP used in the reported test remains unconfirmed.
 
 ## Boot-critical config audit
 
@@ -220,11 +214,11 @@ must not be described as a complete module/DTBO/ramdisk-matched ROM boot image.
   `0f1ff97c142151502cdcf29c19195dad7b3f80a94eca68861e8460a3aa0c7a46`
 - Earlier local `sdmmagpie-surya.dtb` SHA-256 (not the Actions build):
   `70cdedbc96c5f0b83e4bcf95209db4bde87a537118d800aa6e212c2e435cb3cd`
-- The builder checks `gzip -t`, the DTB FDT header/Surya identifiers, the
-  ramoops node/region, pstore kernel settings, archive integrity, and the
-  packaged DTB hash. The installer now checks the same packaged DTB hash and
-  aborts if it cannot extract the existing header-v2 embedded DTB before
-  repacking. It rejects any DTBO or `.ko` payload.
+- The builder checks `gzip -t`, the built DTB FDT header/Surya identifiers,
+  ramoops node/region, pstore kernel settings, and archive integrity. It does
+  not include the built DTB in the ZIP. The installer requires the existing
+  header-v2 boot DTB to be extractable and preserves it; package validation
+  rejects DTB/DTBO and `.ko` payloads.
 - The GitHub build workflow now merges the official `vendor/debugfs.config`,
   checks the resolved module-signature settings, installs AArch64 GNU cross
   tools, and packages to the artifact path it uploads. It records the Zig

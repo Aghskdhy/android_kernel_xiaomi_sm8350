@@ -26,27 +26,12 @@ PATCH_VBMETA_FLAG=auto;
 # Import the pinned AnyKernel3 framework (DO NOT REMOVE).
 . tools/ak3-core.sh;
 
-# The builder replaces this token with the SHA-256 of the audited Surya DTB.
-# Refuse packages whose DTB payload is missing or has changed.
-EXPECTED_DTB_SHA256=__SURYA_DTB_SHA256__;
-if [ ! -s "$AKHOME/dtb" ]; then
-  abort "Package is missing the Surya DTB; refusing to write boot.";
-fi;
-dtb_checksum=$("$BIN/busybox" sha256sum "$AKHOME/dtb" 2>/dev/null) ||
-  abort "Cannot verify packaged DTB checksum; refusing to write boot.";
-dtb_checksum=${dtb_checksum%% *};
-if [ "$dtb_checksum" != "$EXPECTED_DTB_SHA256" ]; then
-  abort "Packaged DTB checksum is not the audited Surya DTB; refusing to write boot.";
-fi;
-
-# Leave the separate DTBO partition untouched. Do not pin this installer to
-# a particular LineageOS build; DTB/DTBO compatibility remains unvalidated.
-
+# This is a kernel-only package: leave the boot image's embedded DTB and the
+# separate DTBO partition untouched, retaining the device's existing pairing.
 dump_boot;
 # Surya's official boot image uses Android header v2 with an embedded DTB.
-# The AnyKernel core only replaces that component if it extracted one; abort
-# rather than silently writing a kernel-only image if the DTB was not found.
+# Abort instead of writing a repack if the existing DTB was not extracted.
 if [ ! -s "$SPLITIMG/dtb" ]; then
-  abort "Could not extract the boot image DTB; refusing to write a kernel-only image.";
+  abort "Could not extract the installed boot DTB; refusing to write boot.";
 fi;
 write_boot;
