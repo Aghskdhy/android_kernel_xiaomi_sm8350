@@ -219,14 +219,13 @@ must not be described as a complete module/DTBO/ramdisk-matched ROM boot image.
   not include the built DTB in the ZIP. The installer requires the existing
   header-v2 boot DTB to be extractable and preserves it; package validation
   rejects DTB/DTBO and `.ko` payloads.
-- The GitHub build workflow now merges the official `vendor/debugfs.config`,
-  checks the resolved module-signature settings, installs AArch64 GNU cross
-  tools, and packages to the artifact path it uploads. It records the Zig
-  bundled-Clang toolchain in `package-info.txt` instead of mislabeling it as
-  the historical LineageOS Clang build. YAML, shell-block, merge-fragment, and
-  synthetic archive/checksum tests pass. The latest successful CI run exposed
-  the archive hash and file list in a check annotation; CI did not flash or boot
-  the device.
+- The GitHub build workflow merges the official `vendor/debugfs.config`,
+  checks resolved module-signature settings, and uses the Clang prebuilt pinned
+  by the LineageOS 22.2 manifest: AOSP tag `android-15.0.0_r32`, toolchain
+  `clang-r522817` (18.0.1), mirror commit
+  `96266255abde668f1bf100bf2c47363b96b7a21e`. It packages to the artifact path
+  it uploads. CI validates package contents; it does not flash or boot the
+  device.
 - The user reports testing a 5.4.302 Surya package and seeing five
   logo-to-reboot cycles. Pstore/log was unavailable, and no successful boot is
   reported. The exact ZIP hash used in that test is not confirmed.

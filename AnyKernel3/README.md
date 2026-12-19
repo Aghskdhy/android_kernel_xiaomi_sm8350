@@ -49,9 +49,12 @@ alternate output path can be supplied as the second argument:
 scripts/build-anykernel3.sh /path/to/kernel-out /path/to/output.zip
 ```
 
-The script validates the 5.4.302 release, boot-critical config, pstore/ramoops
-settings and reservation, gzip payload, and built Surya DTB, then assembles a
-temporary package and writes a SHA-256 sidecar. The ZIP contains only the new
+The CI workflow uses the Clang prebuilt pinned by the LineageOS 22.2 manifest:
+AOSP `android-15.0.0_r32`, `clang-r522817` (18.0.1), mirror commit
+`96266255abde668f1bf100bf2c47363b96b7a21e`. The script validates the 5.4.302
+release, boot-critical config, pstore/ramoops settings and reservation, gzip
+payload, and built Surya DTB, then assembles a temporary package and writes a
+SHA-256 sidecar. The ZIP contains only the new
 `Image.gz` plus installer files: it omits the build-tree DTB so AnyKernel keeps
 the DTB extracted from the installed boot image. The installer does not write
 DTBO or require a particular LineageOS build/hash. This is a kernel-only

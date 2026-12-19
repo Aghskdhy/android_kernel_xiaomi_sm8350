@@ -30,43 +30,53 @@ jobs:
           sudo apt-get install --no-install-recommends -y \
             bc binutils-aarch64-linux-gnu bison build-essential ccache cpio \
             flex gcc-aarch64-linux-gnu dwarves libelf-dev libncurses-dev \
-            libssl-dev lld python3-venv unzip zip
+            libssl-dev lld unzip zip
 
-      - name: Cache Zig wheel download
+      - name: Cache LineageOS 22.2 Clang prebuilt
         uses: actions/cache@v4
         with:
-          path: ~/.cache/pip
-          key: ziglang-pip-${{ runner.os }}-0.14.1
+          path: ${{ runner.temp }}/lineage-clang
+          key: lineage-clang-${{ runner.os }}-android-15.0.0-r32-clang-r522817
 
-      - name: Install Zig Clang toolchain
+      - name: Install LineageOS 22.2 Clang prebuilt
         run: |
-          python3 -m venv "$RUNNER_TEMP/zig-venv"
-          "$RUNNER_TEMP/zig-venv/bin/python" -m pip install \
-            --disable-pip-version-check ziglang==0.14.1
-          zig_bin=$("$RUNNER_TEMP/zig-venv/bin/python" - <<'PY'
-          import pathlib
-          import ziglang
-          print(pathlib.Path(ziglang.__file__).with_name("zig"))
-          PY
-          )
-          test -x "$zig_bin"
-          "$zig_bin" version
-          echo "ZIG=$zig_bin" >> "$GITHUB_ENV"
+          set -euo pipefail
+          toolchain_repo="$RUNNER_TEMP/lineage-clang"
+          clang_dir="$toolchain_repo/clang-r522817"
+          if [[ ! -x "$clang_dir/bin/clang" ]]; then
+            rm -rf "$toolchain_repo"
+            git clone --filter=blob:none --depth=1 --no-checkout \
+              --branch android-15.0.0_r32 \
+              https://github.com/msft-mirror-aosp/platform.prebuilts.clang.host.linux-x86.git \
+              "$toolchain_repo"
+            git -C "$toolchain_repo" sparse-checkout init --cone
+            git -C "$toolchain_repo" sparse-checkout set clang-r522817
+            git -C "$toolchain_repo" checkout --detach \
+              96266255abde668f1bf100bf2c47363b96b7a21e
+          fi
+          test "$(git -C "$toolchain_repo" rev-parse HEAD)" = \
+            96266255abde668f1bf100bf2c47363b96b7a21e
+          test "$(head -n1 "$clang_dir/AndroidVersion.txt")" = 18.0.1
+          for tool in clang clang++ ld.lld llvm-ar llvm-nm llvm-objcopy \
+            llvm-objdump llvm-readelf llvm-size llvm-strip; do
+            test -x "$clang_dir/bin/$tool"
+          done
+          "$clang_dir/bin/clang" --version
+          echo "LINEAGE_CLANG=$clang_dir" >> "$GITHUB_ENV"
 
       - name: Restore kernel compiler cache
         uses: actions/cache/restore@v4
         with:
           path: ${{ runner.temp }}/ccache
-          key: surya-ccache-${{ runner.os }}-zig-0.14.1-${{ hashFiles('arch/arm64/configs/surya_defconfig', 'scripts/ci/zig-clang') }}-${{ github.run_id }}-${{ github.run_attempt }}
+          key: surya-ccache-${{ runner.os }}-lineage-clang-r522817-${{ hashFiles('arch/arm64/configs/surya_defconfig', 'scripts/build-anykernel3.sh') }}-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: |
-            surya-ccache-${{ runner.os }}-zig-0.14.1-${{ hashFiles('arch/arm64/configs/surya_defconfig', 'scripts/ci/zig-clang') }}-
+            surya-ccache-${{ runner.os }}-lineage-clang-r522817-${{ hashFiles('arch/arm64/configs/surya_defconfig', 'scripts/build-anykernel3.sh') }}-
 
       - name: Build kernel and device trees
         id: kernel
         run: |
           set -euo pipefail
-          mkdir -p "$RUNNER_TEMP/ccache-wrappers"
-          ln -sf "$GITHUB_WORKSPACE/scripts/ci/zig-clang" "$RUNNER_TEMP/ccache-wrappers/clang"
+          export PATH="$LINEAGE_CLANG/bin:$PATH"
           export CCACHE_DIR="$RUNNER_TEMP/ccache"
           export CCACHE_COMPILERCHECK=content
           export CCACHE_BASEDIR="$GITHUB_WORKSPACE"
@@ -75,15 +85,15 @@ jobs:
             O=out/surya
             ARCH=arm64
             CROSS_COMPILE=aarch64-linux-gnu-
-            "CC=ccache $RUNNER_TEMP/ccache-wrappers/clang"
-            "LD=$(command -v ld.lld)"
-            AR=aarch64-linux-gnu-ar
-            NM=aarch64-linux-gnu-nm
-            "OBJCOPY=$GITHUB_WORKSPACE/scripts/ci/zig-objcopy"
-            OBJDUMP=aarch64-linux-gnu-objdump
-            READELF=aarch64-linux-gnu-readelf
-            OBJSIZE=aarch64-linux-gnu-size
-            STRIP=aarch64-linux-gnu-strip
+            "CC=ccache $LINEAGE_CLANG/bin/clang"
+            "LD=$LINEAGE_CLANG/bin/ld.lld"
+            "AR=$LINEAGE_CLANG/bin/llvm-ar"
+            "NM=$LINEAGE_CLANG/bin/llvm-nm"
+            "OBJCOPY=$LINEAGE_CLANG/bin/llvm-objcopy"
+            "OBJDUMP=$LINEAGE_CLANG/bin/llvm-objdump"
+            "READELF=$LINEAGE_CLANG/bin/llvm-readelf"
+            "OBJSIZE=$LINEAGE_CLANG/bin/llvm-size"
+            "STRIP=$LINEAGE_CLANG/bin/llvm-strip"
             HOSTCC=gcc
             HOSTCXX=g++
             HOSTAR=ar
@@ -103,8 +113,8 @@ jobs:
         run: |
           set -euo pipefail
           package_log="$RUNNER_TEMP/surya-package-validation.log"
-          if ! BUILD_COMPILER='ziglang 0.14.1 bundled Clang via scripts/ci/zig-clang' \
-            BUILD_TOOLCHAIN='Ubuntu 24.04 AArch64 GNU cross tools (CROSS_COMPILE=aarch64-linux-gnu-)' \
+          if ! BUILD_COMPILER='LineageOS 22.2 manifest Clang 18.0.1 (clang-r522817)' \
+            BUILD_TOOLCHAIN='AOSP android-15.0.0_r32 prebuilt at 96266255abde668f1bf100bf2c47363b96b7a21e + AArch64 GNU cross tools' \
             BUILD_CONFIGURATION='surya_defconfig + vendor/debugfs.config; olddefconfig-verified' \
               scripts/build-anykernel3.sh out/surya out/AnyKernel3-surya.zip \
                 >"$package_log" 2>&1; then
@@ -177,7 +187,7 @@ jobs:
         uses: actions/cache/save@v4
         with:
           path: ${{ runner.temp }}/ccache
-          key: surya-ccache-${{ runner.os }}-zig-0.14.1-${{ hashFiles('arch/arm64/configs/surya_defconfig', 'scripts/ci/zig-clang') }}-${{ github.run_id }}-${{ github.run_attempt }}
+          key: surya-ccache-${{ runner.os }}-lineage-clang-r522817-${{ hashFiles('arch/arm64/configs/surya_defconfig', 'scripts/build-anykernel3.sh') }}-${{ github.run_id }}-${{ github.run_attempt }}
 
       - name: Upload flashable kernel package
         uses: actions/upload-artifact@v4
